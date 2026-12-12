@@ -1,0 +1,42 @@
+# Digimon World 3 (USA) — ferramentas e modificações
+
+Engenharia reversa e modificações do **Digimon World 3 (USA, `SLUS-01436`)** para uso no emulador DuckStation.
+
+> **Nada do jogo está neste repositório.** Não há ISO, `.bin`, saves nem dumps de memória, e o `.gitignore` os bloqueia.
+> Você precisa do seu próprio disco, obtido legalmente. Todos os patches são aplicados numa **cópia** da imagem.
+
+## O que tem aqui
+
+| Pasta | Conteúdo |
+|---|---|
+| `patches/patch_xp_share.py` | Gera uma cópia da imagem com **XP share** (os 3 Digimon e suas digievoluções recebem XP/DVEXP cheios). |
+| `cheats/SLUS-01436.cht` | Cheats do DuckStation: `More Random Battles` (2x/3x) e um teste de `Fast Travel` (experimental). Vão em `%LOCALAPPDATA%\DuckStation\cheats`. |
+| `tools/` | Desassemblador/montador MIPS (`mips.py`), leitor da imagem, leitor **somente-leitura** da memória do DuckStation, simuladores e scripts de análise. |
+| `docs/NOTES.md` | Mapa do disco, endereços descobertos e estado de cada trabalho. |
+
+## Uso rápido
+
+```powershell
+# XP share + XP cheia (x3) + DVEXP cheia. Cria um arquivo novo, a imagem original só é lida.
+python patches\patch_xp_share.py "Digimon World 3 (USA).bin" "Digimon World 3 (USA) [XP Share].bin" 3
+```
+
+Crie também um `.cue` apontando para o novo `.bin` (`FILE "nome.bin" BINARY` / `TRACK 01 MODE2/2352` / `INDEX 01 00:00:00`).
+O patch confere os bytes originais antes de gravar e não escreve nada se a imagem for diferente da esperada.
+
+## Estado
+
+- **XP share:** feito e testado por simulação do código MIPS (4096 combinações de flags). Ainda sem teste em batalha real.
+- **Encontros aleatórios (cheat):** feito, falta validar no jogo.
+- **Fast travel pelo mapa do jogo:** em andamento (ver `docs/NOTES.md`).
+- **Menu de troca de digievolução na tela de status:** pesquisado, não implementado.
+
+## Créditos
+
+- O XP share é uma adaptação, para a versão americana, do trabalho de **Richard Pacco** (`DMW2003-Exp-Share`, versão europeia), com um erro de leitura de memória corrigido.
+- O multiplicador de XP original em forma de cheat é de **Bry-Dev** (`duckstation/chtdb`).
+- O fast travel segue a ideia do mod europeu de **Flawe** (*Digimon World 2003 Fast Travel*). Os arquivos dele **não** estão aqui.
+
+## Limites conhecidos
+
+As alterações não recalculam EDC/ECC dos setores; emuladores ignoram isso, mas não serve para gravar em mídia real.

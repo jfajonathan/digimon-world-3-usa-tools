@@ -1,0 +1,14 @@
+﻿# discos e dados do jogo (direitos autorais - nunca versionar)
+*.bin
+*.cue
+*.iso
+*.sav
+*.mcd
+*.ppf
+*.xdelta
+*.zip
+# capturas de memoria e logs locais
+ram_*.bin
+*.log
+flawe/
+__pycache__/
