@@ -62,7 +62,13 @@ Descoberto em `STSTATUS.PRO`:
 - **Erro que congelou o jogo:** uma primeira versão pôs a rotina em `0x80024694`, que parecia função morta (nada referenciava o `addiu sp`). Mas o compilador pôs `lui`/`lw` *antes* do prólogo e a entrada real, `0x8002468C`, é referenciada por tabela em `0x800555B0`. Não deduza código morto só por prólogo.
 - Outras tentativas descartadas: bloco zerado de 1.624 bytes de `STSTATUS` (é uma estrutura de execução usada até `+1636`), região `0x800A4800` do executável (dados que mudam em jogo), blocos zerados do executável (provavelmente buffers).
 - O carregador lê `(próxima entrada da tabela de LBAs) - (esta)` setores (confirmado: a memória depois dos 49 setores de `STSTATUS` é zero). Aumentar um arquivo exigiria mover todos os seguintes.
-- Caminhos para juntar os dois recursos: (1) realocar arquivos com tamanhos da tabela, (2) carregar código extra com o carregador do jogo a partir de um arquivo de teste não usado, (3) reduzir a tabela do fast travel (X/Z em 13 bits, 5 bytes por local, ~230 bytes) e a rotina da troca.
+- **Tentativa de juntar os dois recursos (sem sucesso):**
+  - O código de inicialização do executável **zera** `0x8005C480..0x80082448` a cada boot (loop em `0x80010EC4`). Esse intervalo é BSS, então nada que esteja no arquivo ali sobrevive.
+  - `tools/deadchunks.py` divide `STSTATUS` pelos `jr ra` e exige que nada de fora (jal, desvio, ponteiro, constante, em exe e overlays) aponte para o trecho: **0 trechos livres** de 300 bytes ou mais. `tools/exegaps.py` também não achou trechos livres no código do executável.
+  - Não achei o carregador de arquivos (nem pelo uso da tabela de LBAs, nem por `CdRead`, nem pelo destino `0x80082448`); o despachante de overlays não lê o cabeçalho por `lui 0x8008`.
+  - Tamanho de um overlay: tudo que se viu é compatível com "ler `(próxima entrada) - (esta)` setores" e também com "ler o tamanho do registro do diretório"; não foi possível distinguir. Se for a segunda, realocar `STSTATUS` para o fim do disco com mais setores seria viável.
+  - Versão enxuta estimada da troca (~450 bytes) + fast travel reduzido ainda passa dos 572 bytes.
+- Caminhos que sobram para juntar os dois recursos: (1) realocar arquivos com tamanhos da tabela, (2) carregar código extra com o carregador do jogo a partir de um arquivo de teste não usado, (3) reduzir a tabela do fast travel (X/Z em 13 bits, 5 bytes por local, ~230 bytes) e a rotina da troca.
 
 Limitações do mod original que também valem aqui: viagem pode pular eventos da história, e falar com NPCs que não deveriam estar na área pode travar.
 
