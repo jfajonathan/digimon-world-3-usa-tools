@@ -37,7 +37,7 @@ O patch confere os bytes originais antes de gravar e não escreve nada se a imag
 - **XP share:** feito e testado por simulação do código MIPS (4096 combinações de flags). Ainda sem teste em batalha real.
 - **Encontros aleatórios (cheat):** feito, falta validar no jogo.
 - **Fast travel pelo mapa do jogo:** feito e testado no jogo. No mapa do menu de status, cursor num ícone liberado + X. Só lugares já visitados (os que o jogo mostra no mapa).
-- **Menu de troca de digievolução na tela de status:** pesquisado, não implementado.
+- **Troca de digievoluções equipadas na tela de status:** feito e testado no jogo (R1/L1 na página Choose digivolve). Compartilha o espaço do fast travel: por enquanto são discos separados.
 
 ## Créditos
 

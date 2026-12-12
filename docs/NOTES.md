@@ -49,7 +49,7 @@ Descoberto em `STSTATUS.PRO`:
 - **Espaço para o código:** o jogo carrega setores inteiros e o último setor de `STSTATUS` tem 572 bytes zerados depois do fim do arquivo (`0x8009AA0C`). Código (176 bytes) e tabela empacotada (368 bytes) ficam ali. Conferido na RAM (`tools/checkloaded.py`).
 - **Tamanho de arquivo:** o jogo lê `(próximo LBA - LBA do arquivo)` setores usando a tabela de LBAs do executável (`0x800450C0`). Por isso não dá para aumentar um arquivo sem mexer nos vizinhos; usar o preenchimento do último setor evita isso.
 
-## Troca de digievoluções equipadas na tela de status (`patches/patch_evo_swap.py`) — a testar no jogo
+## Troca de digievoluções equipadas na tela de status (`patches/patch_evo_swap.py`) — funcionando (testado no jogo)
 
 - A página "Choose digivolve" (objeto de processo na memória dinâmica; `+16` estado, `+92` espaço selecionado, `+108` foco na lista, `+112` rookie, `+116` cópia de 3 valores equipados, `+124` quantidade) tem a máquina de estados em `0x8008927C`; o estado 4 está em `0x8008940C`.
 - Dados: bloco do rookie `0x80048C48 + 988*k`; **equipadas** = 3 halfwords em `+0x50`; **aprendidas** = 44 registros de 20 bytes em `+0x58` (halfword `+0` = valor guardado na lista).
