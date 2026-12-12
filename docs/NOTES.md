@@ -35,19 +35,21 @@ O executável (LBA 24, cabeçalho de 0x800) é carregado em `0x80010000`. Há um
 - O patch força as 12 flags; o jogo então divide XP por 3 e DVEXP por 9. Duas instruções em `0x80085148/0x80085150` retiram a divisão da XP, e uma em `0x80086040` retira a da DVEXP.
 - Corrigido um *load delay* em `lw v0,0x70(s4)` do patch original.
 
-## Fast travel (em andamento)
+## Fast travel pelo mapa (`patches/patch_fast_travel.py`) — funcionando
+
+Testado no jogo: com o mapa aberto, cursor num ícone liberado e X, a área/posição do local foi gravada na estrutura `0x8004851C` (conferido pelo monitor de memória) e o jogo carregou o campo ali ao sair do menu.
 
 Descoberto em `STSTATUS.PRO`:
 
 - Tela de mapa por quadro: `0x80098654` chama, com o mesmo objeto, `0x80097a68` (entrada), `0x80097644` (teste de cursor) e `0x80097f2c` (desenho).
-- Objeto do mapa: **`+172 + 4*(id-1)`** = lista de 46 flags de locais liberados; **`+388`** = id do local sob o cursor (1..46); `+392` = igual.
+- Objeto do mapa (visto na RAM em `0x800B0374`): **`+172 + 4*(id-1)`** = 46 flags de locais **liberados** (é o que decide quais ícones aparecem); **`+388`** = 1 enquanto o cursor está sobre um ícone; **`+392`** = id desse ícone (1..46).
 - Botões são testados por **número de bit**: 4 cima, 5 direita, 6 baixo, 7 esquerda, 10 L1, 11 R1, 12 triângulo, 13 círculo, 14 **X**, 15 quadrado.
-- X no mapa (`0x80097ED4`) hoje toca um som e põe `+12(obj) = 3`.
-- Plano: no X, se `+388 != 0` e o local está liberado, gravar (área, X, Z) na estrutura `0x8004851C` a partir de uma tabela de 46 destinos; o jogo recarrega ao sair do menu.
+- X no mapa (`0x80097ED4`) toca um som e põe `+12(obj) = 3`. O patch troca as duas instruções em `0x80097F0C` por `jal` para a rotina nova e conserva a ação original dentro dela.
+- A tabela de 46 destinos (área "normal" e "alt" do outro servidor, X, Z) segue a do mod europeu de Flawe. Escolhe-se "alt" quando a área atual é `>= 0x270`. Só área, X e Z são gravados (gravar também a direção deixou o personagem invisível num teste).
+- **Espaço para o código:** o jogo carrega setores inteiros e o último setor de `STSTATUS` tem 572 bytes zerados depois do fim do arquivo (`0x8009AA0C`). Código (176 bytes) e tabela empacotada (368 bytes) ficam ali. Conferido na RAM (`tools/checkloaded.py`).
+- **Tamanho de arquivo:** o jogo lê `(próximo LBA - LBA do arquivo)` setores usando a tabela de LBAs do executável (`0x800450C0`). Por isso não dá para aumentar um arquivo sem mexer nos vizinhos; usar o preenchimento do último setor evita isso.
 
-Referência externa: o mod europeu do Flawe faz exatamente isso (hospedado no GitHub dele e no romhacking.net). Os dados dele não estão aqui.
-
-**Problema em aberto:** um cheat de teste levou o jogador a outra área, mas o personagem não apareceu. Hipótese: faltam campos além de área/X/Z/direção.
+Limitações do mod original que também valem aqui: viagem pode pular eventos da história, e falar com NPCs que não deveriam estar na área pode travar.
 
 ## Ferramentas (`tools/`)
 

@@ -10,7 +10,8 @@ Engenharia reversa e modificações do **Digimon World 3 (USA, `SLUS-01436`)** p
 | Pasta | Conteúdo |
 |---|---|
 | `patches/patch_xp_share.py` | Gera uma cópia da imagem com **XP share** (os 3 Digimon e suas digievoluções recebem XP/DVEXP cheios). |
-| `cheats/SLUS-01436.cht` | Cheats do DuckStation: `More Random Battles` (2x/3x) e um teste de `Fast Travel` (experimental). Vão em `%LOCALAPPDATA%\DuckStation\cheats`. |
+| `patches/patch_fast_travel.py` | **Fast travel** no mapa do menu de status: cursor num ícone liberado + X; só locais já visitados. |
+| `cheats/SLUS-01436.cht` | Cheats do DuckStation: `More Random Battles` (2x/3x). Vão em `%LOCALAPPDATA%\DuckStation\cheats`. |
 | `tools/` | Desassemblador/montador MIPS (`mips.py`), leitor da imagem, leitor **somente-leitura** da memória do DuckStation, simuladores e scripts de análise. |
 | `docs/NOTES.md` | Mapa do disco, endereços descobertos e estado de cada trabalho. |
 
@@ -21,6 +22,12 @@ Engenharia reversa e modificações do **Digimon World 3 (USA, `SLUS-01436`)** p
 python patches\patch_xp_share.py "Digimon World 3 (USA).bin" "Digimon World 3 (USA) [XP Share].bin" 3
 ```
 
+```powershell
+# Fast travel pelo mapa (aplique sobre a imagem já com XP share, ou sobre a original)
+python patches\patch_fast_travel.py "Digimon World 3 (USA) [XP Share].bin" "Digimon World 3 (USA) [XP Share + Fast Travel].bin"
+python tools\test_fasttravel.py "Digimon World 3 (USA) [XP Share + Fast Travel].bin"   # simulação
+```
+
 Crie também um `.cue` apontando para o novo `.bin` (`FILE "nome.bin" BINARY` / `TRACK 01 MODE2/2352` / `INDEX 01 00:00:00`).
 O patch confere os bytes originais antes de gravar e não escreve nada se a imagem for diferente da esperada.
 
@@ -28,7 +35,7 @@ O patch confere os bytes originais antes de gravar e não escreve nada se a imag
 
 - **XP share:** feito e testado por simulação do código MIPS (4096 combinações de flags). Ainda sem teste em batalha real.
 - **Encontros aleatórios (cheat):** feito, falta validar no jogo.
-- **Fast travel pelo mapa do jogo:** em andamento (ver `docs/NOTES.md`).
+- **Fast travel pelo mapa do jogo:** feito e testado no jogo. No mapa do menu de status, cursor num ícone liberado + X. Só lugares já visitados (os que o jogo mostra no mapa).
 - **Menu de troca de digievolução na tela de status:** pesquisado, não implementado.
 
 ## Créditos

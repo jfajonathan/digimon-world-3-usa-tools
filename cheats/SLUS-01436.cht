@@ -15,20 +15,3 @@ D304851A 0000
 8004851A 0000
 D3048518 0100
 80048518 0100
-
-[Fast Travel\Asuka City]
-Type = Gameshark
-Activation = EndFrame
-Description = While enabled, opening the Status menu and closing it again reloads the game in Asuka City. Disable it afterwards.
-D0082448 3A04
-8004851C 0202
-D0082448 3A04
-80048520 AD3C
-D0082448 3A04
-80048522 0003
-D0082448 3A04
-80048524 8E62
-D0082448 3A04
-80048526 0000
-D0082448 3A04
-80048528 0005
