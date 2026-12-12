@@ -12,7 +12,8 @@ import patch_evo_swap as P
 
 code, hook, labels = P.build()
 assert hook[0] >> 26 == 3 and ((hook[0] & 0x3FFFFFF) << 2 | 0x80000000) == P.CAVE and hook[1] == P.HOOK_ORIG[0]
-print("hook words ok; routine", len(code), "bytes")
+assert len(code) <= P.CAVE_SIZE and P.CAVE + len(code) <= 0x8009AC48, "routine must stay inside the last sector of STSTATUS"
+print("hook words ok; routine", len(code), "bytes of", P.CAVE_SIZE, "free")
 
 S1, OBJ, CTX = 0x8004AF78, 0x80107A70, 0x80107C00
 GAME = 0x800484E8

@@ -7,25 +7,31 @@ On the "Choose digivolve" page of the Status menu, move the focus to the list of
 Digimon already learned that is not equipped in another slot. The change is saved the same way the Digimon Lab
 (Pixiemon) saves it, and the list and details are redrawn.
 
-How: the state-4 handler of the page (0x8008941C, list focused) is hooked to call a routine that lives in an
-executable function that nothing on the disc refers to (0x80024694, 2180 bytes, never called, no pointer to it
-anywhere in the disc). The routine reuses the game's own functions: pad reading (0x8004AF78 table), rookie
-lookup (0x8004ABF4), the Lab's commit (0x8004AC18 -> 0x8001746C) and the page's own redraw functions
-(0x80087D5C list names, 0x80088114 details).
+How: the state-4 handler of the page (0x8008941C, list focused) is hooked to call a routine placed in the 572 zero
+bytes after the end of STSTATUS.PRO (0x8009AA0C..0x8009AC48; the game loads whole sectors, so they are in RAM).
+The routine reuses the game's own functions: pad reading (0x8004AF78 table), rookie lookup (0x8004ABF4), the Lab's
+commit (0x8004AC18 -> 0x8001746C) and the page's own redraw functions (0x80087D5C names, 0x80088114 details).
+
+That padding is shared with patch_fast_travel.py: only one of the two can use it. This script refuses to write if
+the space is not empty (for example when fast travel is already there).
 
 Data model (from the Lab code): rookie block = 0x80048C48 + 988*k; learned digivolutions = 44 records of 20 bytes
 at block+0x58 (halfword +0 is the value stored in the equipped list); equipped list = 3 halfwords at block+0x50.
 The page keeps a working copy of the equipped values at object+116 and their count at object+124.
+
+Lesson learned: a first version put the routine in an executable function that looked unreferenced. It was not: the
+compiler had hoisted two instructions before its "addiu sp" prologue, so its real entry (0x8002468C) was referenced
+from a table, and the game froze at boot. Do not infer dead code from prologues alone.
 """
 import os, struct, sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 from mips import assemble, disasm
 
-CAVE = 0x80024694                  # dead executable function (orig starts with addiu sp,sp,-48)
-CAVE_ORIG = 0x27BDFFD0
-CAVE_SIZE = 2180
-HOOK = 0x8008941C                  # STSTATUS: state 4, list focused: "addiu s1,v0,-20616 ; lw v0,1012(s1)"
+OV_BASE, LBA, SIZE, SECTORS = 0x80082448, 897, 99780, 49
+CAVE = OV_BASE + SIZE                  # 0x8009AA0C
+CAVE_SIZE = OV_BASE + SECTORS * 2048 - CAVE      # 572
+HOOK = 0x8008941C                      # STSTATUS: state 4, list focused: "addiu s1,v0,-20616 ; lw v0,1012(s1)"
 HOOK_ORIG = (0x2451AF78, 0x8E2203F4)
 REDRAW, DETAIL = 0x80087D5C, 0x80088114
 
@@ -188,21 +194,16 @@ def build():
     return code, struct.unpack("<2I", hook), labels
 
 
-def exe_raw(ram):
-    off = (ram - 0x80010000) + 0x800                   # executable file offset (header 0x800), starts at LBA 24
-    return (24 + off // 2048) * 2352 + 24 + off % 2048
-
-
 def ov_raw(ram):
-    off = ram - 0x80082448                             # STSTATUS.PRO, LBA 897
-    return (897 + off // 2048) * 2352 + 24 + off % 2048
+    off = ram - OV_BASE
+    return (LBA + off // 2048) * 2352 + 24 + off % 2048
 
 
-def pieces(rawfn, ram, data):
+def pieces(ram, data):
     """Splits a write at sector boundaries (2048 data bytes per 2352-byte sector)."""
     while data:
-        r = rawfn(ram)
-        n = min(len(data), 2048 - (r - 24) % 2352 if (r - 24) % 2352 < 2048 else 0)
+        r = ov_raw(ram)
+        n = min(len(data), 2048 - (r - 24) % 2352)
         yield r, data[:n]
         data, ram = data[n:], ram + n
 
@@ -211,27 +212,28 @@ def main():
     src, dst = sys.argv[1], sys.argv[2]
     assert os.path.abspath(src) != os.path.abspath(dst), "output must differ from the input"
     code, hook, labels = build()
-    assert len(code) <= CAVE_SIZE, f"routine is {len(code)} bytes, cave is {CAVE_SIZE}"
-    print(f"routine: {len(code)} bytes at {CAVE:#x} (cave {CAVE_SIZE}); hook at {HOOK:#x}")
-    plan = [("hook", ov_raw, HOOK, struct.pack("<2I", *hook), struct.pack("<2I", *HOOK_ORIG)),
-            ("routine", exe_raw, CAVE, code, None)]
+    assert len(code) <= CAVE_SIZE, f"routine is {len(code)} bytes, free space is {CAVE_SIZE}"
+    print(f"routine: {len(code)} bytes at {CAVE:#x} (free {CAVE_SIZE}); hook at {HOOK:#x}")
+    plan = [("hook", HOOK, struct.pack("<2I", *hook), struct.pack("<2I", *HOOK_ORIG)),
+            ("routine", CAVE, code, b"\0" * len(code))]
     with open(src, "rb") as f:
-        for name, fn, ram, new, orig in plan:
-            check = orig if orig else struct.pack("<I", CAVE_ORIG)
-            for r, piece in pieces(fn, ram, check):
+        for name, ram, new, orig in plan:
+            for r, piece in pieces(ram, orig):
                 f.seek(r)
-                assert f.read(len(piece)) == piece, f"{name}: unexpected original bytes; nothing written"
+                assert f.read(len(piece)) == piece, (
+                    f"{name}: unexpected original bytes (is fast travel or another patch already using this space?); "
+                    "nothing written")
     with open(src, "rb") as f, open(dst, "wb") as g:
         while chunk := f.read(1 << 24):
             g.write(chunk)
     with open(dst, "r+b") as g:
-        for name, fn, ram, new, orig in plan:
-            for r, piece in pieces(fn, ram, new):
+        for name, ram, new, orig in plan:
+            for r, piece in pieces(ram, new):
                 g.seek(r)
                 g.write(piece)
     a, b = open(src, "rb").read(), bytearray(open(dst, "rb").read())
-    for name, fn, ram, new, orig in plan:
-        for r, piece in pieces(fn, ram, new):
+    for name, ram, new, orig in plan:
+        for r, piece in pieces(ram, new):
             assert b[r:r + len(piece)] == piece
             b[r:r + len(piece)] = a[r:r + len(piece)]
     assert bytes(b) == a, "unexpected differences"

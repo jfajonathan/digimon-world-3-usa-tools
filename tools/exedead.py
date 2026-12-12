@@ -1,4 +1,9 @@
-"""Finds executable functions that no file of the disc refers to (jal / pointer word / lui+addiu|ori) - read-only.
+"""UNRELIABLE - kept as a warning. Finds functions that look unreferenced (jal / pointer word / lui+addiu|ori).
+
+It reported 0x80024694 as dead, but that address is the middle of a function: the compiler put two instructions
+before the "addiu sp" prologue, so the real entry (0x8002468C) is referenced from a table. Overwriting it froze the
+game at boot. Never choose space from this output; see exegaps.py and docs/NOTES.md.
+
 
 A function = from an 'addiu sp,sp,-N' prologue up to the next one. Candidates must be large to be useful.
 """

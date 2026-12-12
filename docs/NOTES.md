@@ -49,6 +49,21 @@ Descoberto em `STSTATUS.PRO`:
 - **Espaço para o código:** o jogo carrega setores inteiros e o último setor de `STSTATUS` tem 572 bytes zerados depois do fim do arquivo (`0x8009AA0C`). Código (176 bytes) e tabela empacotada (368 bytes) ficam ali. Conferido na RAM (`tools/checkloaded.py`).
 - **Tamanho de arquivo:** o jogo lê `(próximo LBA - LBA do arquivo)` setores usando a tabela de LBAs do executável (`0x800450C0`). Por isso não dá para aumentar um arquivo sem mexer nos vizinhos; usar o preenchimento do último setor evita isso.
 
+## Troca de digievoluções equipadas na tela de status (`patches/patch_evo_swap.py`) — a testar no jogo
+
+- A página "Choose digivolve" (objeto de processo na memória dinâmica; `+16` estado, `+92` espaço selecionado, `+108` foco na lista, `+112` rookie, `+116` cópia de 3 valores equipados, `+124` quantidade) tem a máquina de estados em `0x8008927C`; o estado 4 está em `0x8008940C`.
+- Dados: bloco do rookie `0x80048C48 + 988*k`; **equipadas** = 3 halfwords em `+0x50`; **aprendidas** = 44 registros de 20 bytes em `+0x58` (halfword `+0` = valor guardado na lista).
+- O Lab grava com a função do executável `0x8001746C` (ponteiro em `0x8004AC18`) e lê com `0x80017348` (`0x8004AC14`). A tela de status não confirma trocas sozinha, só lê.
+- O patch engancha `0x8008941C` (lista focada) e roda uma rotina de 556 bytes: R1/L1 escolhem a próxima/anterior aprendida que não esteja equipada, gravam pelo commit do Lab e redesenham com `0x80087D5C` (nomes) e `0x80088114` (detalhes).
+
+### Espaço (lição)
+
+- O único espaço comprovadamente livre e carregado é o **preenchimento do último setor de `STSTATUS`** (572 bytes em `0x8009AA0C`). O fast travel (520 bytes) e a troca (556 bytes) **não cabem juntos**; os dois patches usam esse espaço e o segundo recusa gravar se o primeiro já está lá.
+- **Erro que congelou o jogo:** uma primeira versão pôs a rotina em `0x80024694`, que parecia função morta (nada referenciava o `addiu sp`). Mas o compilador pôs `lui`/`lw` *antes* do prólogo e a entrada real, `0x8002468C`, é referenciada por tabela em `0x800555B0`. Não deduza código morto só por prólogo.
+- Outras tentativas descartadas: bloco zerado de 1.624 bytes de `STSTATUS` (é uma estrutura de execução usada até `+1636`), região `0x800A4800` do executável (dados que mudam em jogo), blocos zerados do executável (provavelmente buffers).
+- O carregador lê `(próxima entrada da tabela de LBAs) - (esta)` setores (confirmado: a memória depois dos 49 setores de `STSTATUS` é zero). Aumentar um arquivo exigiria mover todos os seguintes.
+- Caminhos para juntar os dois recursos: (1) realocar arquivos com tamanhos da tabela, (2) carregar código extra com o carregador do jogo a partir de um arquivo de teste não usado, (3) reduzir a tabela do fast travel (X/Z em 13 bits, 5 bytes por local, ~230 bytes) e a rotina da troca.
+
 Limitações do mod original que também valem aqui: viagem pode pular eventos da história, e falar com NPCs que não deveriam estar na área pode travar.
 
 ## Ferramentas (`tools/`)
