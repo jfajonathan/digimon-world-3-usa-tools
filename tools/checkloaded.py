@@ -9,15 +9,22 @@ sys.path.insert(0, os.path.join(here, "..", "patches"))
 from mips import Disc
 import patch_fast_travel as P
 
+import overlay_loc as L
 disc = Disc(sys.argv[1])
 ram = open(sys.argv[2], "rb").read()
-img = disc.read(P.LBA, P.SECTORS * 2048)
-a, b = P.END - P.BASE, P.SECTORS * 2048
+lba, cnt = L.location(sys.argv[1])
+img = disc.read(lba, cnt * 2048)
+print(f"STSTATUS on this image: LBA {lba}, {cnt} sectors")
+a, b = P.END - P.BASE, len(img)
 want = img[a:b]
 got = ram[P.END - 0x80000000:P.END - 0x80000000 + len(want)]
-used = 520
-print(f"bytes after the end of STSTATUS ({len(want)}): code+table region equal in RAM = {got[:used] == want[:used]}")
-print("hook words in RAM:", [f"{struct.unpack_from('<I', ram, P.HOOK - 0x80000000 + i)[0]:08x}" for i in (0, 4)])
+used = len(want.rstrip(b"\0"))
+print(f"bytes after the end of the original file ({len(want)}, {used} used): equal in RAM = {got[:used] == want[:used]}")
+print("hook words in RAM:", [f"{struct.unpack_from('<I', ram, P.HOOK - 0x80000000 + i)[0]:08x}" for i in (0, 4)],
+      "| image:", [f"{struct.unpack_from('<I', img, P.HOOK - P.BASE + i)[0]:08x}" for i in (0, 4)])
+evo_hook = 0x8008941C
+print("evo swap hook in RAM:", [f"{struct.unpack_from('<I', ram, evo_hook - 0x80000000 + i)[0]:08x}" for i in (0, 4)],
+      "| image:", [f"{struct.unpack_from('<I', img, evo_hook - P.BASE + i)[0]:08x}" for i in (0, 4)])
 
 # find the map object: it has 46 flag words at +172 and the selected icon at +388 (0..46)
 W = struct.unpack("<%dI" % (len(ram) // 4), ram)

@@ -68,7 +68,19 @@ Descoberto em `STSTATUS.PRO`:
   - Não achei o carregador de arquivos (nem pelo uso da tabela de LBAs, nem por `CdRead`, nem pelo destino `0x80082448`); o despachante de overlays não lê o cabeçalho por `lui 0x8008`.
   - Tamanho de um overlay: tudo que se viu é compatível com "ler `(próxima entrada) - (esta)` setores" e também com "ler o tamanho do registro do diretório"; não foi possível distinguir. Se for a segunda, realocar `STSTATUS` para o fim do disco com mais setores seria viável.
   - Versão enxuta estimada da troca (~450 bytes) + fast travel reduzido ainda passa dos 572 bytes.
-- Caminhos que sobram para juntar os dois recursos: (1) realocar arquivos com tamanhos da tabela, (2) carregar código extra com o carregador do jogo a partir de um arquivo de teste não usado, (3) reduzir a tabela do fast travel (X/Z em 13 bits, 5 bytes por local, ~230 bytes) e a rotina da troca.
+### Solução: realocar e ampliar a tela de status (`patches/patch_extend_status.py`)
+
+A pesquisa na internet resolveu o que faltava: o projeto de descompilação `ReGame-Labs/dw3_decomp` documenta que o jogo tem `FILE_TABLE` com **duas tabelas**: primeiro setor e **quantidade de setores** de cada arquivo (não é a diferença entre entradas vizinhas, como eu supunha).
+
+- Neste disco (confirmado): LBAs em **u32** a partir de `0x800450C0` (entrada de `STSTATUS` em `0x8004535C`, valor 897) e quantidades em **u16** em `0x800471C0` (entrada em `0x800471C6`, valor 49; `WFIGHTTS` tem 8, e não 13).
+- O arquivo `DUMMY.;1` (LBA 257930, 17.229 setores, 35 MB) é enchimento de zeros em setores modo 2 forma 1: espaço livre de verdade.
+- A RAM de `0x8009AC48` a `0x800A4CA4` (41.052 bytes) fica zerada com a tela de status aberta (folga do slot de overlays; os estágios carregam em `0x800A4CA4`).
+- O patch copia os 49 setores de `STSTATUS` para o LBA 258000 do `DUMMY`, acrescenta setores zerados e troca só as duas entradas de tabela. O fast travel continua no preenchimento do último setor e a troca de digievoluções vai para o primeiro setor extra (`0x8009AC48`). Os dois patches descobrem o local lendo as tabelas.
+- Cadeia de uso: `patch_xp_share` -> `patch_extend_status` -> `patch_fast_travel` -> `patch_evo_swap`.
+- No disco combinado, só mudam 2 setores do executável (as entradas) e setores do `DUMMY`.
+
+(Memória do que não deu certo antes:)
+- Caminhos que sobravam para juntar os dois recursos: (1) realocar arquivos com tamanhos da tabela, (2) carregar código extra com o carregador do jogo a partir de um arquivo de teste não usado, (3) reduzir a tabela do fast travel (X/Z em 13 bits, 5 bytes por local, ~230 bytes) e a rotina da troca.
 
 Limitações do mod original que também valem aqui: viagem pode pular eventos da história, e falar com NPCs que não deveriam estar na área pode travar.
 

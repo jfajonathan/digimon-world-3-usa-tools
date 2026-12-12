@@ -12,8 +12,9 @@ bytes after the end of STSTATUS.PRO (0x8009AA0C..0x8009AC48; the game loads whol
 The routine reuses the game's own functions: pad reading (0x8004AF78 table), rookie lookup (0x8004ABF4), the Lab's
 commit (0x8004AC18 -> 0x8001746C) and the page's own redraw functions (0x80087D5C names, 0x80088114 details).
 
-That padding is shared with patch_fast_travel.py: only one of the two can use it. This script refuses to write if
-the space is not empty (for example when fast travel is already there).
+That padding is shared with patch_fast_travel.py: on the original layout only one of the two can use it, and this
+script refuses to write if the space is not empty. If the overlay was first extended with patch_extend_status.py, the
+routine goes into the extra sectors (0x8009AC48..) instead and both features coexist.
 
 Data model (from the Lab code): rookie block = 0x80048C48 + 988*k; learned digivolutions = 44 records of 20 bytes
 at block+0x58 (halfword +0 is the value stored in the equipped list); equipped list = 3 halfwords at block+0x50.
@@ -26,11 +27,14 @@ from a table, and the game froze at boot. Do not infer dead code from prologues 
 import os, struct, sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mips import assemble, disasm
+import overlay_loc as L
 
 OV_BASE, LBA, SIZE, SECTORS = 0x80082448, 897, 99780, 49
-CAVE = OV_BASE + SIZE                  # 0x8009AA0C
+CAVE = OV_BASE + SIZE                  # 0x8009AA0C: padding of the last sector (shared with fast travel)
 CAVE_SIZE = OV_BASE + SECTORS * 2048 - CAVE      # 572
+EXT_CAVE = OV_BASE + SECTORS * 2048    # 0x8009AC48: first byte of the extra sectors made by patch_extend_status.py
 HOOK = 0x8008941C                      # STSTATUS: state 4, list focused: "addiu s1,v0,-20616 ; lw v0,1012(s1)"
 HOOK_ORIG = (0x2451AF78, 0x8E2203F4)
 REDRAW, DETAIL = 0x80087D5C, 0x80088114
@@ -188,34 +192,30 @@ leave:
 """
 
 
-def build():
-    code, labels = assemble(ASM.replace("{REDRAW}", hex(REDRAW)).replace("{DETAIL}", hex(DETAIL)), CAVE)
-    hook, _ = assemble(f"jal {CAVE:#x}\naddiu s1,v0,-20616", HOOK)
+def build(cave=CAVE):
+    code, labels = assemble(ASM.replace("{REDRAW}", hex(REDRAW)).replace("{DETAIL}", hex(DETAIL)), cave)
+    hook, _ = assemble(f"jal {cave:#x}\naddiu s1,v0,-20616", HOOK)
     return code, struct.unpack("<2I", hook), labels
 
 
-def ov_raw(ram):
-    off = ram - OV_BASE
-    return (LBA + off // 2048) * 2352 + 24 + off % 2048
-
-
 def pieces(ram, data):
-    """Splits a write at sector boundaries (2048 data bytes per 2352-byte sector)."""
-    while data:
-        r = ov_raw(ram)
-        n = min(len(data), 2048 - (r - 24) % 2352)
-        yield r, data[:n]
-        data, ram = data[n:], ram + n
+    return L.pieces(LBA, ram, data)
 
 
 def main():
+    global LBA
     src, dst = sys.argv[1], sys.argv[2]
     assert os.path.abspath(src) != os.path.abspath(dst), "output must differ from the input"
-    code, hook, labels = build()
-    assert len(code) <= CAVE_SIZE, f"routine is {len(code)} bytes, free space is {CAVE_SIZE}"
-    print(f"routine: {len(code)} bytes at {CAVE:#x} (free {CAVE_SIZE}); hook at {HOOK:#x}")
+    LBA, cnt = L.location(src)
+    if cnt > SECTORS:                       # extended overlay: the routine goes into the extra sectors
+        cave, room = EXT_CAVE, (cnt - SECTORS) * 2048
+    else:                                   # original layout: the 572 padding bytes of the last sector
+        cave, room = CAVE, CAVE_SIZE
+    code, hook, labels = build(cave)
+    assert len(code) <= room, f"routine is {len(code)} bytes, free space is {room}"
+    print(f"routine: {len(code)} bytes at {cave:#x} (free {room}); hook at {HOOK:#x}; STSTATUS at LBA {LBA}, {cnt} sectors")
     plan = [("hook", HOOK, struct.pack("<2I", *hook), struct.pack("<2I", *HOOK_ORIG)),
-            ("routine", CAVE, code, b"\0" * len(code))]
+            ("routine", cave, code, b"\0" * len(code))]
     with open(src, "rb") as f:
         for name, ram, new, orig in plan:
             for r, piece in pieces(ram, orig):

@@ -9,8 +9,10 @@ sys.path.insert(0, os.path.join(here, "..", "patches"))
 from mips import Disc, REG
 import patch_fast_travel as P
 
+import overlay_loc as L
 disc = Disc(sys.argv[1])
-file = disc.read(P.LBA, P.SECTORS * 2048)          # whole sectors, as the game loads them
+lba, cnt = L.location(sys.argv[1])                  # works on the original layout and on the extended one
+file = disc.read(lba, cnt * 2048)                   # whole sectors, as the game loads them
 mem_code = {P.BASE + i: b for i, b in enumerate(file)}
 HOOK_OFF = P.HOOK - P.BASE
 hook = struct.unpack_from("<2I", file, HOOK_OFF)

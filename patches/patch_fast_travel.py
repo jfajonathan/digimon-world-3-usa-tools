@@ -20,7 +20,9 @@ The game loads whole sectors, so code and a packed table are placed there, and t
 import os, struct, sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mips import assemble, disasm, dis
+import overlay_loc as L
 
 BASE = 0x80082448                      # overlays are loaded here
 LBA, SIZE, SECTORS = 897, 99780, 49    # STSTATUS.PRO
@@ -169,8 +171,11 @@ def raw_ranges(ram, data):
 
 
 def main():
+    global LBA, PAD_END
     src, dst = sys.argv[1], sys.argv[2]
     assert os.path.abspath(src) != os.path.abspath(dst), "output must differ from the input"
+    LBA, cnt = L.location(src)                       # works on the original layout and on patch_extend_status.py's
+    PAD_END = BASE + cnt * 2048
     code, tab, code_addr, tab_addr, hook = build()
     total = len(code) + len(tab)
     assert code_addr + total <= PAD_END, f"does not fit: {total} bytes, {PAD_END - code_addr} free"
