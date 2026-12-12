@@ -1,0 +1,242 @@
+"""Change the equipped digivolutions from the Status menu, without visiting Pixiemon (Digimon World 3, USA).
+
+usage: python patch_evo_swap.py "input.bin" "output.bin"
+
+On the "Choose digivolve" page of the Status menu, move the focus to the list of equipped digivolutions
+(press Right), pick a slot with Up/Down and press R1 / L1: the slot gets the next / previous digivolution the
+Digimon already learned that is not equipped in another slot. The change is saved the same way the Digimon Lab
+(Pixiemon) saves it, and the list and details are redrawn.
+
+How: the state-4 handler of the page (0x8008941C, list focused) is hooked to call a routine that lives in an
+executable function that nothing on the disc refers to (0x80024694, 2180 bytes, never called, no pointer to it
+anywhere in the disc). The routine reuses the game's own functions: pad reading (0x8004AF78 table), rookie
+lookup (0x8004ABF4), the Lab's commit (0x8004AC18 -> 0x8001746C) and the page's own redraw functions
+(0x80087D5C list names, 0x80088114 details).
+
+Data model (from the Lab code): rookie block = 0x80048C48 + 988*k; learned digivolutions = 44 records of 20 bytes
+at block+0x58 (halfword +0 is the value stored in the equipped list); equipped list = 3 halfwords at block+0x50.
+The page keeps a working copy of the equipped values at object+116 and their count at object+124.
+"""
+import os, struct, sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+from mips import assemble, disasm
+
+CAVE = 0x80024694                  # dead executable function (orig starts with addiu sp,sp,-48)
+CAVE_ORIG = 0x27BDFFD0
+CAVE_SIZE = 2180
+HOOK = 0x8008941C                  # STSTATUS: state 4, list focused: "addiu s1,v0,-20616 ; lw v0,1012(s1)"
+HOOK_ORIG = (0x2451AF78, 0x8E2203F4)
+REDRAW, DETAIL = 0x80087D5C, 0x80088114
+
+ASM = """
+evo_cycle:
+    addiu sp,sp,-48
+    sw    ra,44(sp)
+    sw    s0,40(sp)
+    sw    s3,36(sp)
+    sw    s5,32(sp)
+    sw    s6,28(sp)
+    sw    s7,24(sp)
+    lw    v0,1012(s1)            # pad: buttons pressed this frame
+    nop
+    jalr  v0
+    move  a0,zero
+    move  s6,v0
+    move  a0,zero                # R1 (button 11): next
+    li    a1,11
+    lw    v1,1032(s1)
+    nop
+    jalr  v1
+    nop
+    srav  s0,s6,v0
+    andi  s0,s0,1
+    bnez  s0,go
+    li    s5,1
+    move  a0,zero                # L1 (button 10): previous
+    li    a1,10
+    lw    v1,1032(s1)
+    nop
+    jalr  v1
+    nop
+    srav  s0,s6,v0
+    andi  s0,s0,1
+    beqz  s0,leave
+    li    s5,-1
+go:
+    lui   s7,0x8005
+    addiu s7,s7,-31512           # 0x800484E8
+    lw    a0,112(s2)
+    lw    v0,9996(s7)            # rookie index of this page
+    nop
+    jalr  v0
+    nop
+    move  s3,v0
+    sll   v1,s3,5
+    subu  v1,v1,s3
+    sll   v1,v1,3
+    subu  v1,v1,s3
+    sll   v1,v1,2                # rookie * 988
+    addu  s6,v1,s7
+    addiu s6,s6,0x7B8            # first learned record (20 bytes each, 44 of them)
+    lw    t0,92(s2)              # selected slot
+    lw    t1,124(s2)             # number of equipped digivolutions
+    nop
+    sltu  t2,t0,t1
+    beqz  t2,leave
+    sll   t0,t0,1
+    addu  s0,s2,t0
+    lh    t9,116(s0)             # current value of the slot
+    nop
+    li    t3,0
+find:
+    sll   t4,t3,2
+    addu  t4,t4,t3
+    sll   t4,t4,2
+    addu  t4,t4,s6
+    lh    t5,0(t4)
+    nop
+    beq   t5,t9,found
+    nop
+    addiu t3,t3,1
+    slti  t6,t3,44
+    bnez  t6,find
+    nop
+    b     leave
+    nop
+found:
+    li    s7,44                  # at most one lap
+step:
+    addu  t3,t3,s5
+    bgez  t3,nowrap0
+    nop
+    li    t3,43
+nowrap0:
+    slti  t6,t3,44
+    bnez  t6,nowrap1
+    nop
+    li    t3,0
+nowrap1:
+    sll   t4,t3,2
+    addu  t4,t4,t3
+    sll   t4,t4,2
+    addu  t4,t4,s6
+    lh    t5,0(t4)               # candidate
+    nop
+    slti  t6,t5,4                # empty / not a learned digivolution
+    bnez  t6,again
+    nop
+    lh    t6,116(s2)
+    lh    t7,118(s2)
+    lh    t8,120(s2)
+    nop
+    beq   t5,t6,again            # already equipped
+    nop
+    beq   t5,t7,again
+    nop
+    beq   t5,t8,again
+    nop
+    b     apply
+    nop
+again:
+    addiu s7,s7,-1
+    bgtz  s7,step
+    nop
+    b     leave
+    nop
+apply:
+    sh    t5,116(s0)             # working copy
+    move  a0,s3
+    lui   t0,0x8005
+    lw    t0,-21480(t0)          # 0x8004AC18: the Lab's "save equipped digivolutions"
+    nop
+    jalr  t0
+    addiu a1,s2,116
+    move  a0,s2                  # redraw the three names and the details panel
+    move  a1,s4
+    li    a2,1
+    jal   {REDRAW}
+    nop
+    move  a0,s2
+    move  a1,s4
+    li    a2,1
+    jal   {DETAIL}
+    nop
+    lui   a0,0x8004
+    ori   a0,a0,0x513e           # cursor sound
+    lui   v0,0x8005
+    lw    v0,21488(v0)
+    nop
+    jalr  v0
+    nop
+leave:
+    lw    ra,44(sp)
+    lw    s0,40(sp)
+    lw    s3,36(sp)
+    lw    s5,32(sp)
+    lw    s6,28(sp)
+    lw    s7,24(sp)
+    lw    v0,1012(s1)            # what the replaced instruction loaded
+    jr    ra
+    addiu sp,sp,48
+"""
+
+
+def build():
+    code, labels = assemble(ASM.replace("{REDRAW}", hex(REDRAW)).replace("{DETAIL}", hex(DETAIL)), CAVE)
+    hook, _ = assemble(f"jal {CAVE:#x}\naddiu s1,v0,-20616", HOOK)
+    return code, struct.unpack("<2I", hook), labels
+
+
+def exe_raw(ram):
+    off = (ram - 0x80010000) + 0x800                   # executable file offset (header 0x800), starts at LBA 24
+    return (24 + off // 2048) * 2352 + 24 + off % 2048
+
+
+def ov_raw(ram):
+    off = ram - 0x80082448                             # STSTATUS.PRO, LBA 897
+    return (897 + off // 2048) * 2352 + 24 + off % 2048
+
+
+def pieces(rawfn, ram, data):
+    """Splits a write at sector boundaries (2048 data bytes per 2352-byte sector)."""
+    while data:
+        r = rawfn(ram)
+        n = min(len(data), 2048 - (r - 24) % 2352 if (r - 24) % 2352 < 2048 else 0)
+        yield r, data[:n]
+        data, ram = data[n:], ram + n
+
+
+def main():
+    src, dst = sys.argv[1], sys.argv[2]
+    assert os.path.abspath(src) != os.path.abspath(dst), "output must differ from the input"
+    code, hook, labels = build()
+    assert len(code) <= CAVE_SIZE, f"routine is {len(code)} bytes, cave is {CAVE_SIZE}"
+    print(f"routine: {len(code)} bytes at {CAVE:#x} (cave {CAVE_SIZE}); hook at {HOOK:#x}")
+    plan = [("hook", ov_raw, HOOK, struct.pack("<2I", *hook), struct.pack("<2I", *HOOK_ORIG)),
+            ("routine", exe_raw, CAVE, code, None)]
+    with open(src, "rb") as f:
+        for name, fn, ram, new, orig in plan:
+            check = orig if orig else struct.pack("<I", CAVE_ORIG)
+            for r, piece in pieces(fn, ram, check):
+                f.seek(r)
+                assert f.read(len(piece)) == piece, f"{name}: unexpected original bytes; nothing written"
+    with open(src, "rb") as f, open(dst, "wb") as g:
+        while chunk := f.read(1 << 24):
+            g.write(chunk)
+    with open(dst, "r+b") as g:
+        for name, fn, ram, new, orig in plan:
+            for r, piece in pieces(fn, ram, new):
+                g.seek(r)
+                g.write(piece)
+    a, b = open(src, "rb").read(), bytearray(open(dst, "rb").read())
+    for name, fn, ram, new, orig in plan:
+        for r, piece in pieces(fn, ram, new):
+            assert b[r:r + len(piece)] == piece
+            b[r:r + len(piece)] = a[r:r + len(piece)]
+    assert bytes(b) == a, "unexpected differences"
+    print("OK: only the hook and the routine differ from the input")
+
+
+if __name__ == "__main__":
+    main()
