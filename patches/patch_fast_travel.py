@@ -8,6 +8,11 @@ The destination is stored in the game's "current area" struct (0x8004851C: stage
 closed completely the game reloads the area from it. Icons shown on the map are the ones the game itself
 marks as unlocked, so only places already visited are available.
 
+On an extended overlay (patch_extend_status.py) Square also switches the map between the two servers: the icon
+flags are refilled by the game's own function for the other server (visited flags are per area, so only places you
+visited there appear), and X then warps to that server's version of the place. The view resets when the menu is
+closed.
+
 The input image is only read. All original bytes are checked before anything is written.
 
 Destination data (46 map locations: area ids and coordinates) follows the table used by the European
@@ -97,8 +102,98 @@ def hi_lo(addr):
     return hi & 0xFFFF, lo - 0x10000 if lo & 0x8000 else lo
 
 
-def build():
+# --- server toggle (Square on the map); only on an extended overlay, whose extra sectors start at 0x8009AC48 ---
+SQ_ADDR, SRV_ADDR, TOGGLE = 0x8009B000, 0x8009B100, 0x8009B3FC
+SQ_HOOK = 0x80097EB8                   # map input: "lui s0,0x8005 ; addiu s0,s0,-20616" (just before the X test)
+SQ_HOOK_ORIG = (0x3C108005, 0x2610AF78)
+FILL_CALL = 0x800999EC                 # "jal is_second_server" inside the function that fills the icon flags
+FILL_CALL_ORIG = 0x0C000000 | (0x80099984 >> 2 & 0x3FFFFFF)
+IS_SECOND, FILL = 0x80099984, 0x800999CC
+
+
+def build_toggle():
+    """Returns (writes, originals): the Square handler, the server-check wrapper and the two hooks."""
+    th, tl = hi_lo(TOGGLE)
+    square, _ = assemble(f"""
+    square:
+        addiu sp,sp,-24
+        sw    ra,20(sp)
+        lui   s0,0x8005
+        addiu s0,s0,-20616        # pad table (also what the replaced instructions did)
+        lw    v0,1012(s0)         # buttons pressed this frame
+        nop
+        jalr  v0
+        move  a0,zero
+        sw    v0,16(sp)
+        move  a0,zero
+        li    a1,15               # Square
+        lw    v1,1032(s0)
+        nop
+        jalr  v1
+        nop
+        lw    t0,16(sp)
+        nop
+        srav  t0,t0,v0
+        andi  t0,t0,1
+        beqz  t0,out
+        nop
+        lui   t1,{th}
+        lbu   t2,{tl}(t1)
+        nop
+        xori  t2,t2,1
+        sb    t2,{tl}(t1)         # view the other server
+        addiu t4,s2,172
+        li    t3,46
+    clr:
+        sw    zero,0(t4)          # forget the 46 unlocked flags
+        addiu t3,t3,-1
+        bnez  t3,clr
+        addiu t4,t4,4
+        sw    zero,388(s2)        # nothing under the cursor
+        jal   {FILL:#x}           # the game's own function refills them for the viewed server
+        addiu a0,s2,172
+        lui   a0,0x8004
+        ori   a0,a0,0x513e        # cursor sound
+        lui   v0,0x8005
+        lw    v0,21488(v0)
+        nop
+        jalr  v0
+        nop
+    out:
+        lw    ra,20(sp)
+        nop
+        jr    ra
+        addiu sp,sp,24
+    """, SQ_ADDR)
+    server, _ = assemble(f"""
+    server:                       # is_second_server() XOR view toggle
+        addiu sp,sp,-24
+        sw    ra,20(sp)
+        jal   {IS_SECOND:#x}
+        nop
+        lui   v1,{th}
+        lbu   v1,{tl}(v1)
+        lw    ra,20(sp)
+        xor   v0,v0,v1
+        jr    ra
+        addiu sp,sp,24
+    """, SRV_ADDR)
+    assert SQ_ADDR + len(square) <= SRV_ADDR and SRV_ADDR + len(server) <= TOGGLE
+    sq_hook, _ = assemble(f"jal {SQ_ADDR:#x}\nlui s0,0x8005", SQ_HOOK)
+    fill_call, _ = assemble(f"jal {SRV_ADDR:#x}", FILL_CALL)
+    writes = [(SQ_HOOK, sq_hook), (FILL_CALL, fill_call), (SQ_ADDR, square), (SRV_ADDR, server)]
+    originals = [(SQ_HOOK, struct.pack("<2I", *SQ_HOOK_ORIG)), (FILL_CALL, struct.pack("<I", FILL_CALL_ORIG)),
+                 (SQ_ADDR, b"\0" * (TOGGLE + 4 - SQ_ADDR))]
+    return writes, originals
+
+
+def build(extended=False):
     """Returns (code_bytes, table_bytes, code_address, table_address, hook_words)."""
+    th_, tl_ = hi_lo(TOGGLE)
+    toggle = f"""lui   t8,{th_}
+            lbu   t8,{tl_}(t8)
+            nop
+            xor   t7,t7,t8            # Square toggle: view the other server""" if extended else ""
     tab = pack(TABLE)
     code_addr = END
     for _ in range(2):                           # code length does not depend on the table address
@@ -134,6 +229,7 @@ def build():
             lh    t7,0(t6)            # stage we are in now
             nop
             slti  t7,t7,0x270         # 1 = first server, 0 = second server
+            {toggle}
             srl   t8,t4,20
             srl   t9,t5,20
             bnez  t7,first
@@ -176,19 +272,25 @@ def main():
     assert os.path.abspath(src) != os.path.abspath(dst), "output must differ from the input"
     LBA, cnt = L.location(src)                       # works on the original layout and on patch_extend_status.py's
     PAD_END = BASE + cnt * 2048
-    code, tab, code_addr, tab_addr, hook = build()
+    extended = cnt > SECTORS
+    code, tab, code_addr, tab_addr, hook = build(extended)
     total = len(code) + len(tab)
-    assert code_addr + total <= PAD_END, f"does not fit: {total} bytes, {PAD_END - code_addr} free"
-    print(f"code {len(code)} bytes at {code_addr:#x}, table {len(tab)} bytes at {tab_addr:#x}; free after: {PAD_END - code_addr - total}")
+    limit = BASE + SECTORS * 2048                    # fast travel itself stays in the padding of the last sector
+    assert code_addr + total <= limit, f"does not fit: {total} bytes, {limit - code_addr} free"
+    print(f"code {len(code)} bytes at {code_addr:#x}, table {len(tab)} bytes at {tab_addr:#x}; free after: {limit - code_addr - total}")
 
     writes = [(HOOK, struct.pack("<2I", *hook)), (code_addr, code), (tab_addr, tab)]
+    originals = [(HOOK, struct.pack("<2I", *HOOK_ORIG)), (code_addr, b"\0" * total)]
+    if extended:                                     # Square switches servers
+        w, o = build_toggle()
+        writes += w
+        originals += o
+        print("server toggle: Square on the map (routines in the extra sectors)")
     with open(src, "rb") as f:
-        for off, new in raw_ranges(HOOK, struct.pack("<2I", *HOOK_ORIG)):
-            f.seek(off)
-            assert f.read(len(new)) == new, "hook site differs from the expected USA code; nothing written"
-        for off, new in raw_ranges(code_addr, b"\0" * total):
-            f.seek(off)
-            assert f.read(len(new)) == new, "padding after STSTATUS is not zero; nothing written"
+        for ram, expected in originals:
+            for off, piece in raw_ranges(ram, expected):
+                f.seek(off)
+                assert f.read(len(piece)) == piece, f"bytes at {ram:#x} differ from what is expected; nothing written"
     with open(src, "rb") as f, open(dst, "wb") as g:
         while chunk := f.read(1 << 24):
             g.write(chunk)

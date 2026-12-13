@@ -79,6 +79,12 @@ A pesquisa na internet resolveu o que faltava: o projeto de descompilação `ReG
 - Cadeia de uso: `patch_xp_share` -> `patch_extend_status` -> `patch_fast_travel` -> `patch_evo_swap`.
 - No disco combinado, só mudam 2 setores do executável (as entradas) e setores do `DUMMY`.
 
+### Quadrado no mapa: alternar entre os dois servidores (só na tela estendida)
+
+- O mapa preenche os 46 flags de ícones (`objeto+172`) com a função `0x800999CC` (ponteiro em `0x8009AA08`), que pergunta `0x80099984` "estou no segundo servidor?" (área entre `0x270` e `0x2D6`). A flag de visitado é **por área** (`0x2000 | (área & 0xFF)`), então os dois servidores têm flags próprias; a tabela área->ícone fica em `0x8009A910`.
+- O patch desvia essa pergunta para uma rotina que faz XOR com um byte de visão (`0x8009B3FC`), e o Quadrado (bit 15, em `0x80097EB8`) inverte o byte, zera os 46 flags e chama `0x800999CC` de novo. O X passa a escolher a versão do servidor **exibido**.
+- O byte zera quando o menu é reaberto (o overlay é recarregado do disco). Testado por simulação; a testar no jogo.
+
 (Memória do que não deu certo antes:)
 - Caminhos que sobravam para juntar os dois recursos: (1) realocar arquivos com tamanhos da tabela, (2) carregar código extra com o carregador do jogo a partir de um arquivo de teste não usado, (3) reduzir a tabela do fast travel (X/Z em 13 bits, 5 bytes por local, ~230 bytes) e a rotina da troca.
 
