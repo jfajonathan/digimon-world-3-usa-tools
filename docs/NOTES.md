@@ -85,6 +85,14 @@ A pesquisa na internet resolveu o que faltava: o projeto de descompilação `ReG
 - O patch desvia essa pergunta para uma rotina que faz XOR com um byte de visão (`0x8009B3FC`), e o Quadrado (bit 15, em `0x80097EB8`) inverte o byte, zera os 46 flags e chama `0x800999CC` de novo. O X passa a escolher a versão do servidor **exibido**.
 - O byte zera quando o menu é reaberto (o overlay é recarregado do disco). Testado por simulação; a testar no jogo.
 
+## Penalidades das digievoluções (`patches/patch_dvexp_penalty.py`) — a testar no jogo
+
+- **Atributos:** não há penalidade. `DIGIMON_DATA` (`0x8003EB68`, 55 entradas de `0x58` bytes; `tools/digimondata.py`) não tem valor negativo, e a forma digievoluída é somada aos totais do Digimon.
+- **DVEXP** (`STFGTREP_getDigimonExp`, `0x80086010`): `n = recompensa*10/nível do Digimon` (ou `recompensa/5` acima do 50); o teto é 10 antes do `expLevel` da forma (byte `+0x3C`, 60 a 100) e 50 depois.
+- **Custo** (`STFGTREP_addDigimonExp`, `0x80085CAC`): 10 por nível até o `expLevel`, 50 depois.
+- O patch usa `min(nível,10)` no divisor e, depois do `expLevel`, multiplica por 5 o ganho (limitado a 10). A tabela de custo não muda, então o save continua coerente. Resultado: 1 nível de habilidade por batalha para cada forma usada.
+- Não muda: nível e EXP do Digimon.
+
 (Memória do que não deu certo antes:)
 - Caminhos que sobravam para juntar os dois recursos: (1) realocar arquivos com tamanhos da tabela, (2) carregar código extra com o carregador do jogo a partir de um arquivo de teste não usado, (3) reduzir a tabela do fast travel (X/Z em 13 bits, 5 bytes por local, ~230 bytes) e a rotina da troca.
 

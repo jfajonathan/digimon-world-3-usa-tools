@@ -95,6 +95,10 @@ def assemble(lines, org, extern=None):
         elif op in ("sllv", "srlv", "srav"):
             f = {v: k for k, v in SPECIAL.items()}[op]
             w = f | _reg(args[0]) << 11 | _reg(args[1]) << 16 | _reg(args[2]) << 21
+        elif op in ("mult", "div"):
+            w = {"mult": 0x18, "div": 0x1A}[op] | _reg(args[0]) << 21 | _reg(args[1]) << 16
+        elif op in ("mfhi", "mflo"):
+            w = {"mfhi": 0x10, "mflo": 0x12}[op] | _reg(args[0]) << 11
         elif op == "b":
             w = 4 << 26 | ((tgt(args[0]) - pc - 4) >> 2 & 0xFFFF)
         elif op in ("sll", "srl", "sra"):

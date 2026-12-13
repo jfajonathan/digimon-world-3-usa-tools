@@ -13,6 +13,7 @@ Engenharia reversa e modificações do **Digimon World 3 (USA, `SLUS-01436`)** p
 | `patches/patch_fast_travel.py` | **Fast travel** no mapa do menu de status: cursor num ícone liberado + X; só locais já visitados. Com a tela estendida, **Quadrado** alterna o mapa entre os dois servidores. |
 | `patches/patch_evo_swap.py` | **Troca de digievoluções equipadas** na tela de status (R1/L1 na página "Choose digivolve"), sem ir ao Pixiemon. Usa o mesmo espaço do fast travel: aplique um **ou** outro por disco. |
 | `patches/patch_extend_status.py` | Move a tela de status para a área livre `DUMMY` do disco com setores extras, para ter espaço de código. Com ele, **fast travel e troca de digievoluções funcionam juntos** (aplique nesta ordem: xp_share, extend_status, fast_travel, evo_swap). |
+| `patches/patch_dvexp_penalty.py` | Remove as **penalidades de DVEXP** em nível alto e nas digievoluções avançadas: 1 nível de habilidade por batalha. |
 | `cheats/SLUS-01436.cht` | Cheats do DuckStation: `More Random Battles` (2x/3x). Vão em `%LOCALAPPDATA%\DuckStation\cheats`. |
 | `tools/` | Desassemblador/montador MIPS (`mips.py`), leitor da imagem, leitor **somente-leitura** da memória do DuckStation, simuladores e scripts de análise. |
 | `docs/NOTES.md` | Mapa do disco, endereços descobertos e estado de cada trabalho. |

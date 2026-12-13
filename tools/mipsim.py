@@ -79,6 +79,15 @@ class CPU:
                 elif fn == 0x06: wrt = (rd, b >> (a & 31))
                 elif fn == 0x07: wrt = (rd, sgn(b) >> (a & 31))
                 elif fn == 0x08: nxt = a
+                elif fn == 0x10: wrt = (rd, getattr(self, "hi", 0))
+                elif fn == 0x12: wrt = (rd, getattr(self, "lo", 0))
+                elif fn == 0x18:
+                    p = (sgn(a) * sgn(b)) & 0xFFFFFFFFFFFFFFFF
+                    self.hi, self.lo = p >> 32, p & 0xFFFFFFFF
+                elif fn == 0x1A:
+                    x, y = sgn(a), sgn(b)
+                    q = abs(x) // abs(y) * (1 if (x < 0) == (y < 0) else -1) if y else 0
+                    self.lo, self.hi = q & 0xFFFFFFFF, (x - q * y) & 0xFFFFFFFF
                 elif fn == 0x09: nxt, link = a, (rd, pc + 8)
                 elif fn == 0x21: wrt = (rd, a + b)
                 elif fn == 0x23: wrt = (rd, a - b)
