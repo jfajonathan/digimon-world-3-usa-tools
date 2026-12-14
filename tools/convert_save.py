@@ -12,7 +12,8 @@ Format (from the ReGame-Labs/dw3_decomp matching decompilation):
   * byte 0 = XOR of bytes 4..GAME_SAVE_SIZE-1, byte 2 = save version: 3 (USA), 4 (Europe);
   * everything below 0x2644 is laid out the same; 13 event-flag bit sets follow, at other offsets/sizes in Europe.
 
-Not verified: that every event flag means the same in both versions, and loading in a real European game.
+Tested: a converted mid-game save loaded in the European game. Not verified: that every event flag means the same
+in both versions.
 """
 import functools, operator, struct, sys
 
