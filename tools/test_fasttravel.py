@@ -13,19 +13,23 @@ from mips import Disc
 from mipsim import CPU
 import overlay_loc as L
 import patch_fast_travel as P
+if "--eu" in sys.argv:                                  # same checks with the European addresses
+    sys.argv.remove('--eu')
+    import europe
+    europe.apply()
 
 disc = Disc(sys.argv[1])
 lba, cnt = L.location(sys.argv[1])
 image = disc.read(lba, cnt * 2048)                      # whole sectors, as the game loads them
-extended = cnt > P.SECTORS
+extended = P.FORCE_TOGGLE or cnt > P.SECTORS
 print(f"STSTATUS at LBA {lba}, {cnt} sectors ({'extended: toggle tested' if extended else 'original layout'})")
 
 hook = struct.unpack_from("<2I", image, P.HOOK - P.BASE)
 assert hook[0] >> 26 == 3 and ((hook[0] & 0x3FFFFFF) << 2 | 0x80000000) == P.END and hook[1] == 0x02402021
 
-OBJ, S1 = 0x80100000, 0x8004AF78
+OBJ = 0x80100000
 MOCK = {"pad": 0x90000010, "shift": 0x90000020, "sound": 0x90000050, "visited": 0x90000060}
-PAD_TABLE, FLAG_TABLE = 0x8004AF78, 0x80048280
+PAD_TABLE, FLAG_TABLE = P.PAD_TABLE, P.FLAG_TABLE
 
 
 def cpu_for(state):
@@ -36,21 +40,21 @@ def cpu_for(state):
     cpu = CPU(images={P.BASE: image}, hooks={MOCK["pad"]: f_pad, MOCK["shift"]: f_shift, MOCK["sound"]: f_sound,
                                              MOCK["visited"]: f_visited})
     cpu.set_word(PAD_TABLE + 1012, MOCK["pad"]); cpu.set_word(PAD_TABLE + 1032, MOCK["shift"])
-    cpu.set_word(0x800553F0, MOCK["sound"]); cpu.set_word(FLAG_TABLE + 16, MOCK["visited"])
+    cpu.set_word(P.SOUND_PTR, MOCK["sound"]); cpu.set_word(FLAG_TABLE + 16, MOCK["visited"])
     cpu.r[29] = 0x801FFF00
     return cpu
 
 
-def flags(cpu): return [cpu.word(OBJ + 172 + 4 * i) for i in range(46)]
+def flags(cpu): return [cpu.word(OBJ + P.OBJ_FLAGS + 4 * i) for i in range(46)]
 
 
 def press_x(loc, unlocked, cur_stage, toggle=0, hovering=True):
     cpu = cpu_for({})
-    cpu.set_word(OBJ + 388, 1 if hovering else 0); cpu.set_word(OBJ + 392, loc)
+    cpu.set_word(OBJ + P.OBJ_HOVER, 1 if hovering else 0); cpu.set_word(OBJ + P.OBJ_ICON, loc)
     cpu.set_word(P.STRUCT, cur_stage); cpu.set_word(P.STRUCT + 4, 0x1111); cpu.set_word(P.STRUCT + 8, 0x2222)
     cpu.set_word(OBJ + 12, 0)
     for i in range(46):
-        cpu.set_word(OBJ + 172 + 4 * i, 1 if (i + 1) in unlocked else 0)
+        cpu.set_word(OBJ + P.OBJ_FLAGS + 4 * i, 1 if (i + 1) in unlocked else 0)
     if extended:
         cpu.store(P.TOGGLE, toggle, 1)
     cpu.r[4] = OBJ
@@ -78,7 +82,7 @@ print("locked icon, no icon and bad ids leave the destination untouched")
 
 if extended:
     # icon table inside the image: stage low byte -> icon index
-    icon = lambda low: image[0x8009A910 - P.BASE + low] & 0x7F
+    icon = lambda low: image[P.ICON_TABLE - P.BASE + low] & 0x7F
     visited = {0x00, 0x1D, 0x49, 0x70, 0x99, 0xB0}          # areas on both servers (stage = 0x200 + low byte)
 
     def square(cur_stage, pad, toggle_before, flags_before=None):
@@ -86,9 +90,9 @@ if extended:
         cpu = cpu_for(state)
         cpu.set_word(P.STRUCT, cur_stage)
         cpu.store(P.TOGGLE, toggle_before, 1)
-        cpu.set_word(OBJ + 388, 1)
+        cpu.set_word(OBJ + P.OBJ_HOVER, 1)
         for i in range(46):
-            cpu.set_word(OBJ + 172 + 4 * i, 1 if flags_before is None else flags_before[i])
+            cpu.set_word(OBJ + P.OBJ_FLAGS + 4 * i, 1 if flags_before is None else flags_before[i])
         cpu.r[18] = OBJ                                    # s2 = map object
         cpu.r[16] = 0xBAD                                  # s0 gets rebuilt by the routine
         cpu.r[31] = 0
@@ -97,7 +101,7 @@ if extended:
         return cpu, state
 
     cpu, st = square(0x202, 0, 0)                            # nothing pressed
-    assert cpu.load(P.TOGGLE, 1) == 0 and flags(cpu) == [1] * 46 and cpu.word(OBJ + 388) == 1 and "log" not in st
+    assert cpu.load(P.TOGGLE, 1) == 0 and flags(cpu) == [1] * 46 and cpu.word(OBJ + P.OBJ_HOVER) == 1 and "log" not in st
     for cur, second_now in ((0x202, False), (0x2A0, True)):
         for before in (0, 1):
             cpu, st = square(cur, 1 << 15, before)            # Square
@@ -107,7 +111,7 @@ if extended:
             want = [1 if i in {icon(v) for v in lows} else 0 for i in range(46)]
             assert cpu.load(P.TOGGLE, 1) == after
             assert flags(cpu) == want, (hex(cur), before, [i + 1 for i, f in enumerate(flags(cpu)) if f])
-            assert cpu.word(OBJ + 388) == 0 and st["log"] == ["sound"]
+            assert cpu.word(OBJ + P.OBJ_HOVER) == 0 and st["log"] == ["sound"]
     print("Square: toggles the view and refills the icons with the game's own function; only visited areas of the viewed server")
 
     # end to end: in the first server, press Square, then X on an icon that exists on the second server only
@@ -119,7 +123,7 @@ if extended:
     loc = icon(0x99) + 1
     entry = next(t for t in P.TABLE if t[0] == loc)
     assert flags(cpu)[loc - 1] == 1
-    cpu.set_word(OBJ + 388, 1); cpu.set_word(OBJ + 392, loc); cpu.r[4] = OBJ
+    cpu.set_word(OBJ + P.OBJ_HOVER, 1); cpu.set_word(OBJ + P.OBJ_ICON, loc); cpu.r[4] = OBJ
     cpu.run(P.END)
     assert cpu.word(P.STRUCT) & 0xFFFF == entry[2] and entry[2] >= 0x270, "must warp to the second server's version"
     print(f"end to end: Square then X on icon {loc} warps to stage {entry[2]:#x} (second server)")

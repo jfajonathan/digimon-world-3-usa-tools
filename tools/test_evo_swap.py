@@ -10,9 +10,14 @@ sys.path.insert(0, here)
 sys.path.insert(0, os.path.join(here, "..", "patches"))
 from mipsim import CPU
 import patch_evo_swap as P
+if "--eu" in sys.argv:                                  # same checks with the European addresses
+    sys.argv.remove('--eu')
+    import europe
+    europe.apply()
 
-S1, OBJ, CTX = 0x8004AF78, 0x80107A70, 0x80107C00
-GAME = 0x800484E8
+S1, OBJ, CTX = P.PAD_TABLE, 0x80107A70, 0x80107C00
+GAME = P.GAME
+OBJ_R, TMP_R = int(P.OBJ_REG[1]) + 16, int(P.TMP_REG[1]) + 16
 LEARNED = [386, 5, 259, 12, 389, 27, 213, 196, 26, 150, 392, 260, 374, 254, 267]      # Kotemon records 0..14
 BUTTON = {"R1": 11, "L1": 10, "X": 14}
 MOCK = {"pad": 0x90000010, "shift": 0x90000020, "rookie": 0x90000030, "commit": 0x90000040, "sound": 0x90000050}
@@ -42,7 +47,7 @@ def suite(cave, room):
                  P.DETAIL: lambda c: state["log"].append(("detail", c.r[4], c.r[5], c.r[6]))}
         cpu = CPU(images={cave: code}, hooks=hooks)
         cpu.set_word(S1 + 1012, MOCK["pad"]); cpu.set_word(S1 + 1032, MOCK["shift"])
-        cpu.set_word(GAME + 9996, MOCK["rookie"]); cpu.set_word(0x8004AC18, MOCK["commit"]); cpu.set_word(0x800553F0, MOCK["sound"])
+        cpu.set_word(GAME + P.ROOKIE_PTR_OFF, MOCK["rookie"]); cpu.set_word(P.COMMIT_PTR, MOCK["commit"]); cpu.set_word(P.SOUND_PTR, MOCK["sound"])
         for i, v in enumerate(learned):
             cpu.set_half(GAME + 0x7B8 + rookie * 988 + 20 * i, v)
         for i in range(3):
@@ -50,8 +55,8 @@ def suite(cave, room):
         cpu.set_word(OBJ + 92, slot)
         cpu.set_word(OBJ + 124, count if count is not None else sum(1 for v in equipped if v >= 4))
         cpu.set_word(OBJ + 112, 0x1234)
-        cpu.r[17], cpu.r[18], cpu.r[20] = S1, OBJ, CTX
-        cpu.r[16], cpu.r[19], cpu.r[21], cpu.r[22], cpu.r[23] = 0x11, 0x33, 0x55, 0x66, 0x77    # callee-saved sentinels
+        cpu.r[17], cpu.r[OBJ_R], cpu.r[20] = S1, OBJ, CTX
+        cpu.r[16], cpu.r[TMP_R], cpu.r[21], cpu.r[22], cpu.r[23] = 0x11, 0x33, 0x55, 0x66, 0x77    # callee-saved sentinels
         cpu.r[29] = 0x801FFF00
         return cpu, state
 
@@ -61,8 +66,8 @@ def suite(cave, room):
     def run(equipped, slot, pressed, **kw):
         cpu, st = make(equipped, slot, pressed, **kw)
         cpu.run(cave)
-        assert [cpu.r[i] for i in (17, 18, 20)] == [S1, OBJ, CTX], "s1/s2/s4 must be preserved"
-        assert [cpu.r[i] for i in (16, 19, 21, 22, 23)] == [0x11, 0x33, 0x55, 0x66, 0x77], "callee-saved registers must be restored"
+        assert [cpu.r[i] for i in (17, OBJ_R, 20)] == [S1, OBJ, CTX], "s1/object/s4 must be preserved"
+        assert [cpu.r[i] for i in (16, TMP_R, 21, 22, 23)] == [0x11, 0x33, 0x55, 0x66, 0x77], "callee-saved registers must be restored"
         assert cpu.r[29] == 0x801FFF00, "stack must be balanced"
         assert cpu.r[2] == MOCK["pad"], "v0 must hold what the replaced 'lw v0,1012(s1)' loaded"
         return cpu, st
@@ -94,5 +99,6 @@ def suite(cave, room):
 
 
 suite(P.CAVE, P.CAVE_SIZE)                  # original layout: padding of the last sector
-suite(P.EXT_CAVE, 4 * 2048)                 # extended overlay: first extra sector
+if P.OBJ_REG == "s2":
+    suite(P.EXT_CAVE, 4 * 2048)             # extended overlay: first extra sector
 print("OK")

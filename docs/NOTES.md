@@ -104,3 +104,12 @@ Limitações do mod original que também valem aqui: viagem pode pular eventos d
 - `ramdump.py`, `monitor2.py`, `dumpw.py`, `diffram.py`: leitura **somente leitura** da memória do DuckStation e comparação de capturas.
 - `find_*.py`, `showcode.py`, `mapscan.py`, `btnscan.py`, `caves.py`…: busca e desassembly nas telas.
 - `simulate.py`, `test_div.py`, `test_dv.py`: simulam as rotinas alteradas.
+
+
+## Versão europeia (SLES_039.36) - `patches/europe.py`
+
+- Overlays em `0x80082CB0`; tabelas de arquivos em `0x80045788` (setor de STSTATUS = 903) e `0x800478B2` (50 setores).
+- `STSTATUS` tem 1464 bytes livres no último setor (`0x8009B6F8`): fast travel, Quadrado e troca cabem sem mover arquivos.
+- `GAME` em `0x80048D34`; estrutura de área `0x80048D68`; controle `0x8004B7D0`; som `0x80055C48`; gravação das equipadas `0x8004B470`.
+- Objeto do mapa: flags em `+168`, cursor `+384`, id do ícone `+388`. Na página de digievolução o objeto fica em `s3` (na americana, `s2`).
+- Endereços achados com `tools/eumatch.py` e conferidos com `tools/euverify.py`. O cheat de encontros europeu não foi testado.

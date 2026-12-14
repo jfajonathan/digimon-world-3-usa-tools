@@ -48,6 +48,8 @@ keep:
     nop
 """
 CAP_AT = 0x8008610C
+DV_COUNT = 0x80086040          # instruction patch_xp_share changes
+STATS_PTR, DIGIMON_PTR, ENTRY_PTR = 0x8004AC2C, 0x8005C448, 0x8004AC24
 CAP_NEW = """
     bgtz  s0,have
     nop
@@ -97,7 +99,7 @@ def build():
     cap, _ = assemble(CAP_NEW, CAP_AT)
     orig_div = words(DIVISOR_ORIG)
     assert len(divisor) == len(orig_div)
-    assert CAP_AT + len(cap) == 0x80086158, "must end right before the epilogue"
+    assert len(cap) == len(words(CAP_ORIG)), "must end right before the epilogue"
     return [(DIVISOR_AT, divisor, orig_div), (CAP_AT, cap, None)]
 
 

@@ -24,7 +24,7 @@ Lesson learned: a first version put the routine in an executable function that l
 compiler had hoisted two instructions before its "addiu sp" prologue, so its real entry (0x8002468C) was referenced
 from a table, and the game froze at boot. Do not infer dead code from prologues alone.
 """
-import os, struct, sys
+import os, re, struct, sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -38,6 +38,9 @@ EXT_CAVE = OV_BASE + SECTORS * 2048    # 0x8009AC48: first byte of the extra sec
 HOOK = 0x8008941C                      # STSTATUS: state 4, list focused: "addiu s1,v0,-20616 ; lw v0,1012(s1)"
 HOOK_ORIG = (0x2451AF78, 0x8E2203F4)
 REDRAW, DETAIL = 0x80087D5C, 0x80088114
+# region dependent (USA values; europe.py overrides them)
+PAD_TABLE, SOUND_PTR, GAME, COMMIT_PTR, ROOKIE_PTR_OFF = 0x8004AF78, 0x800553F0, 0x800484E8, 0x8004AC18, 9996
+OBJ_REG, TMP_REG = 's2', 's3'          # register holding the page object / a free saved register
 
 ASM = """
 evo_cycle:
@@ -192,9 +195,24 @@ leave:
 """
 
 
+def signed_low(addr):
+    low = addr & 0xFFFF
+    return low - 0x10000 if low & 0x8000 else low
+
+
+def source():
+    """The routine with this region's addresses and register choice."""
+    asm = ASM.replace("{REDRAW}", hex(REDRAW)).replace("{DETAIL}", hex(DETAIL))
+    for old, new in (("-31512", str(signed_low(GAME))), ("9996(s7)", f"{ROOKIE_PTR_OFF}(s7)"),
+                     ("-21480(t0)", f"{signed_low(COMMIT_PTR)}(t0)"), ("21488(v0)", f"{signed_low(SOUND_PTR)}(v0)")):
+        assert asm.count(old) == 1, old
+        asm = asm.replace(old, new)
+    return re.sub(r"\bs[23]\b", lambda m: {"s2": OBJ_REG, "s3": TMP_REG}[m.group()], asm)
+
+
 def build(cave=CAVE):
-    code, labels = assemble(ASM.replace("{REDRAW}", hex(REDRAW)).replace("{DETAIL}", hex(DETAIL)), cave)
-    hook, _ = assemble(f"jal {cave:#x}\naddiu s1,v0,-20616", HOOK)
+    code, labels = assemble(source(), cave)
+    hook, _ = assemble(f"jal {cave:#x}\naddiu s1,v0,{signed_low(PAD_TABLE)}", HOOK)
     return code, struct.unpack("<2I", hook), labels
 
 

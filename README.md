@@ -19,6 +19,16 @@ Engenharia reversa e modificações do **Digimon World 3 (USA, `SLUS-01436`)** p
 | `tools/` | Desassemblador/montador MIPS (`mips.py`), leitor da imagem, leitor **somente-leitura** da memória do DuckStation, simuladores e scripts de análise. |
 | `docs/NOTES.md` | Mapa do disco, endereços descobertos e estado de cada trabalho. |
 
+## Versão europeia (SLES-03936)
+
+Todos os mods num comando só, sobre a imagem europeia crua (use `tools\unecm.py` se ela estiver em `.ecm`):
+
+```powershell
+python patches\europe.py "Digimon World 2003 (E).bin" "Digimon World 2003 (E) [Completo].bin"
+```
+
+Simulação: rode os testes de `tools\` com `--eu`. Ainda falta confirmar no jogo.
+
 ## Uso rápido
 
 ```powershell

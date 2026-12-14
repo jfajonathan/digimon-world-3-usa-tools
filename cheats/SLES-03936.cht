@@ -1,0 +1,17 @@
+[More Random Battles\2x]
+Type = Gameshark
+Activation = EndFrame
+Description = Caps the encounter countdown (0x80048D64) at 384: about twice as many random battles. Use only one level, and not together with No Random Battles.
+D3048D66 0000
+80048D66 0000
+D3048D64 0180
+80048D64 0180
+
+[More Random Battles\3x]
+Type = Gameshark
+Activation = EndFrame
+Description = Caps the encounter countdown (0x80048D64) at 256: about three times as many random battles. Use only one level, and not together with No Random Battles.
+D3048D66 0000
+80048D66 0000
+D3048D64 0100
+80048D64 0100

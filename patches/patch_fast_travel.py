@@ -109,17 +109,23 @@ SQ_HOOK_ORIG = (0x3C108005, 0x2610AF78)
 FILL_CALL = 0x800999EC                 # "jal is_second_server" inside the function that fills the icon flags
 FILL_CALL_ORIG = 0x0C000000 | (0x80099984 >> 2 & 0x3FFFFFF)
 IS_SECOND, FILL = 0x80099984, 0x800999CC
+# region dependent (USA values; europe.py overrides them)
+PAD_TABLE, SOUND_PTR, FLAG_TABLE, ICON_TABLE = 0x8004AF78, 0x800553F0, 0x80048280, 0x8009A910
+OBJ_FLAGS, OBJ_HOVER, OBJ_ICON = 172, 388, 392      # map object fields
+FORCE_TOGGLE = False                                # install the server toggle even without extra sectors
 
 
 def build_toggle():
     """Returns (writes, originals): the Square handler, the server-check wrapper and the two hooks."""
     th, tl = hi_lo(TOGGLE)
+    ph, pl = hi_lo(PAD_TABLE)
+    sh, sl = hi_lo(SOUND_PTR)
     square, _ = assemble(f"""
     square:
         addiu sp,sp,-24
         sw    ra,20(sp)
-        lui   s0,0x8005
-        addiu s0,s0,-20616        # pad table (also what the replaced instructions did)
+        lui   s0,{ph}
+        addiu s0,s0,{pl}        # pad table (also what the replaced instructions did)
         lw    v0,1012(s0)         # buttons pressed this frame
         nop
         jalr  v0
@@ -142,20 +148,20 @@ def build_toggle():
         nop
         xori  t2,t2,1
         sb    t2,{tl}(t1)         # view the other server
-        addiu t4,s2,172
+        addiu t4,s2,{OBJ_FLAGS}
         li    t3,46
     clr:
         sw    zero,0(t4)          # forget the 46 unlocked flags
         addiu t3,t3,-1
         bnez  t3,clr
         addiu t4,t4,4
-        sw    zero,388(s2)        # nothing under the cursor
+        sw    zero,{OBJ_HOVER}(s2)        # nothing under the cursor
         jal   {FILL:#x}           # the game's own function refills them for the viewed server
-        addiu a0,s2,172
+        addiu a0,s2,{OBJ_FLAGS}
         lui   a0,0x8004
         ori   a0,a0,0x513e        # cursor sound
-        lui   v0,0x8005
-        lw    v0,21488(v0)
+        lui   v0,{sh}
+        lw    v0,{sl}(v0)
         nop
         jalr  v0
         nop
@@ -202,11 +208,11 @@ def build(extended=False):
         sh_, sl = hi_lo(STRUCT)
         code, _labels = assemble(f"""
         ft_select:
-            lw    t0,388(a0)          # 1 while the cursor is over an icon
+            lw    t0,{OBJ_HOVER}(a0)          # 1 while the cursor is over an icon
             nop
             beqz  t0,done
             nop
-            lw    t0,392(a0)          # that icon's id (1..46)
+            lw    t0,{OBJ_ICON}(a0)          # that icon's id (1..46)
             nop
             addiu t1,t0,-1            # index
             sltiu t2,t1,46
@@ -214,7 +220,7 @@ def build(extended=False):
             nop
             sll   t2,t1,2
             addu  t2,t2,a0
-            lw    t2,172(t2)          # unlocked flag of that icon
+            lw    t2,{OBJ_FLAGS}(t2)          # unlocked flag of that icon
             nop
             beqz  t2,done
             nop
@@ -272,7 +278,7 @@ def main():
     assert os.path.abspath(src) != os.path.abspath(dst), "output must differ from the input"
     LBA, cnt = L.location(src)                       # works on the original layout and on patch_extend_status.py's
     PAD_END = BASE + cnt * 2048
-    extended = cnt > SECTORS
+    extended = FORCE_TOGGLE or cnt > SECTORS
     code, tab, code_addr, tab_addr, hook = build(extended)
     total = len(code) + len(tab)
     limit = BASE + SECTORS * 2048                    # fast travel itself stays in the padding of the last sector

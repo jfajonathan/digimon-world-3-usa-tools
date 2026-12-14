@@ -9,6 +9,10 @@ sys.path.insert(0, os.path.join(here, "..", "patches"))
 from mips import Disc
 from mipsim import CPU
 import patch_dvexp_penalty as P
+if "--eu" in sys.argv:                                  # same checks with the European addresses
+    sys.argv.remove('--eu')
+    import europe
+    europe.apply()
 
 STATS, DIGI = 0x80100000, 0x80101000
 MOCK = {"stats": 0x90000010, "digimon": 0x90000020, "entry": 0x90000030}
@@ -19,7 +23,7 @@ def game(image, partner_level, skill_level, exp_level, reward, used):
     def f_digimon(c): c.r[2] = DIGI
     def f_entry(c): c.store(c.r[6] + 2, skill_level, 1)          # entry.level at +2
     cpu = CPU(images={P.BASE: image}, hooks={MOCK["stats"]: f_stats, MOCK["digimon"]: f_digimon, MOCK["entry"]: f_entry})
-    cpu.set_word(0x8004AC2C, MOCK["stats"]); cpu.set_word(0x8005C448, MOCK["digimon"]); cpu.set_word(0x8004AC24, MOCK["entry"])
+    cpu.set_word(P.STATS_PTR, MOCK["stats"]); cpu.set_word(P.DIGIMON_PTR, MOCK["digimon"]); cpu.set_word(P.ENTRY_PTR, MOCK["entry"])
     cpu.set_half(STATS + 28, partner_level)
     cpu.store(DIGI + 60, exp_level, 1)
     cpu.r[29] = 0x801FFF00
@@ -52,7 +56,7 @@ def needed_total(skill, exp_level):
 if __name__ == "__main__":
     orig_disc, new_disc = Disc(sys.argv[1]), Disc(sys.argv[2])
     orig, new = orig_disc.read(P.LBA, P.SIZE), new_disc.read(P.LBA, P.SIZE)
-    shared = orig[0x80086040 - P.BASE:0x80086044 - P.BASE] != bytes.fromhex("2188e000")   # XP share zeroes "used"
+    shared = orig[P.DV_COUNT - P.BASE:P.DV_COUNT + 4 - P.BASE] != bytes.fromhex("2188e000")   # XP share zeroes "used"
     print("input has the XP share patch:", shared)
     cases = worse = 0
     for level in (1, 5, 9, 10, 11, 25, 43, 50, 51, 70, 99):
