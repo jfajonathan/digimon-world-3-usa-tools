@@ -17,11 +17,13 @@ Each mod has its own PPF.
 | **Fast Travel + Servers** | Same, and **Square** on the map switches between the Asuka/Amaterasu servers. | On the map press **Square**, then **X** on the destination. | yes | yes |
 | **Evo Swap** | Change equipped digivolutions without going to Pixiemon. | Digimon status → "Choose digivolve" → **R1/L1**. | yes | yes |
 
+| **All Mods** | All the mods above in a single PPF (XP Share, No DVEXP Penalty, Fast Travel + Servers, Evo Swap). | Same as each one. | yes | yes |
+
 (*) The European version only has fast travel with servers.
 
 Extras: random-encounter cheat (section 6) and a USA → European save converter (section 7).
 
-**Only one PPF at a time.** DuckStation loads a single `.ppf` per disc, so with PPFs you use **one mod at a time**. To have several mods together, use a patched image (section 5), which combines as many as you like.
+**Only one PPF at a time.** DuckStation loads a single `.ppf` per disc. To get every mod, use the **All Mods** PPF. For a partial combination (say, just 2 mods), use a patched image (section 5).
 
 Test status: the **USA** version was tested in game (fast travel, servers, digivolution swap; converted save). XP share and the penalty removal passed simulation, with no real-battle confirmation. The **European** version passed all simulations but is **not tested in game**. The encounter cheat was never verified. Automatic `.ppf` loading in DuckStation has not been tested either.
 
@@ -56,9 +58,12 @@ PPF\No DVEXP Penalty\Digimon World 3 (USA).ppf
 PPF\Fast Travel\Digimon World 3 (USA).ppf
 PPF\Fast Travel + Servers\Digimon World 3 (USA).ppf
 PPF\Evo Swap\Digimon World 3 (USA).ppf
+PPF\All Mods\Digimon World 3 (USA).ppf
 ```
 
-Sizes: about 1 to 2 KB each. The exception is **Fast Travel + Servers on USA (~100 KB)**, because the status screen has to be moved elsewhere on the disc. The script makes a temporary ~650 MB copy next to the original and deletes it when done.
+To build just one (for example All Mods), add its name at the end: `python tools\build_ppfs.py usa "Digimon World 3 (USA).bin" "PPF" "All Mods"`.
+
+Sizes: about 1 to 2 KB each. The exceptions are **Fast Travel + Servers and All Mods on USA (~100 KB)** (European All Mods is 2.8 KB), because the status screen has to be moved elsewhere on the disc. The script makes a temporary ~650 MB copy next to the original and deletes it when done.
 
 `.ppf` files contain pieces of game code, so they are **not kept in the repository**: everyone creates their own.
 

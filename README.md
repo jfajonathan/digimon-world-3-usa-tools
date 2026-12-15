@@ -7,7 +7,7 @@ Engenharia reversa e modificações do **Digimon World 3 (USA, `SLUS-01436`)** p
 
 **Guias de instalação passo a passo / step-by-step install guides:** [pt-BR](docs/INSTALL.pt-BR.md) · [English](docs/INSTALL.en.md) (versões americana e europeia, imagem patchada ou PPF / USA and European, patched image or PPF).
 
-Atalho: `python tools\build_ppfs.py usa|eu "original.bin" "PPF"` gera **um PPF por mod** (XP Share, No DVEXP Penalty, Fast Travel, Fast Travel + Servers, Evo Swap) e confere cada um. `tools/make_ppf.py` cria/confere um PPF a partir de qualquer imagem patchada. O DuckStation carrega só um `.ppf` por disco; para combinar mods use uma imagem patchada (veja os guias).
+Atalho: `python tools\build_ppfs.py usa|eu "original.bin" "PPF"` gera **um PPF por mod** (XP Share, No DVEXP Penalty, Fast Travel, Fast Travel + Servers, Evo Swap) mais o **All Mods** com tudo, e confere cada um. `tools/make_ppf.py` cria/confere um PPF a partir de qualquer imagem patchada. O DuckStation carrega só um `.ppf` por disco; para combinar mods use uma imagem patchada (veja os guias).
 
 ## O que tem aqui
 
