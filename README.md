@@ -5,13 +5,17 @@ Engenharia reversa e modificações do **Digimon World 3 (USA, `SLUS-01436`)** p
 > **Nada do jogo está neste repositório.** Não há ISO, `.bin`, saves nem dumps de memória, e o `.gitignore` os bloqueia.
 > Você precisa do seu próprio disco, obtido legalmente. Todos os patches são aplicados numa **cópia** da imagem.
 
+**Guias de instalação passo a passo / step-by-step install guides:** [pt-BR](docs/INSTALL.pt-BR.md) · [English](docs/INSTALL.en.md) (versões americana e europeia, imagem patchada ou PPF / USA and European, patched image or PPF).
+
+Atalhos: `patches/usa.py` (todos os mods americanos), `patches/europe.py` (todos os europeus) e `tools/make_ppf.py` (gera e confere um `.ppf` a partir de uma imagem patchada).
+
 ## O que tem aqui
 
 | Pasta | Conteúdo |
 |---|---|
 | `patches/patch_xp_share.py` | Gera uma cópia da imagem com **XP share** (os 3 Digimon e suas digievoluções recebem XP/DVEXP cheios). |
 | `patches/patch_fast_travel.py` | **Fast travel** no mapa do menu de status: cursor num ícone liberado + X; só locais já visitados. Com a tela estendida, **Quadrado** alterna o mapa entre os dois servidores. |
-| `patches/patch_evo_swap.py` | **Troca de digievoluções equipadas** na tela de status (R1/L1 na página "Choose digivolve"), sem ir ao Pixiemon. Usa o mesmo espaço do fast travel: aplique um **ou** outro por disco. |
+| `patches/patch_evo_swap.py` | **Troca de digievoluções equipadas** na tela de status (R1/L1 na página "Choose digivolve"), sem ir ao Pixiemon. Sozinho cabe no espaço original; junto com o fast travel, aplique antes `patch_extend_status.py` (ou use `patches/usa.py`). |
 | `patches/patch_extend_status.py` | Move a tela de status para a área livre `DUMMY` do disco com setores extras, para ter espaço de código. Com ele, **fast travel e troca de digievoluções funcionam juntos** (aplique nesta ordem: xp_share, extend_status, fast_travel, evo_swap). |
 | `patches/patch_dvexp_penalty.py` | Remove as **penalidades de DVEXP** em nível alto e nas digievoluções avançadas: 1 nível de habilidade por batalha. |
 | `tools/convert_save.py` | Converte o save americano (memory card `.mcd`) para o formato da versão europeia. `python tools\convert_save.py usa.mcd novo.mcd [--name eur\|usa]`. Testado: o save convertido carregou no Digimon World 2003. |
@@ -50,7 +54,7 @@ O patch confere os bytes originais antes de gravar e não escreve nada se a imag
 - **XP share:** feito e testado por simulação do código MIPS (4096 combinações de flags). Ainda sem teste em batalha real.
 - **Encontros aleatórios (cheat):** feito, falta validar no jogo.
 - **Fast travel pelo mapa do jogo:** feito e testado no jogo. No mapa do menu de status, cursor num ícone liberado + X. Só lugares já visitados (os que o jogo mostra no mapa).
-- **Troca de digievoluções equipadas na tela de status:** feito e testado no jogo (R1/L1 na página Choose digivolve). Compartilha o espaço do fast travel: por enquanto são discos separados.
+- **Troca de digievoluções equipadas na tela de status:** feito e testado no jogo (R1/L1 na página Choose digivolve). Convive com o fast travel no mesmo disco (versão americana via `patch_extend_status.py`).
 
 ## Créditos
 
