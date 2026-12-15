@@ -1,9 +1,8 @@
-"""All the mods for Digimon World 2003 (Europe, SLES-03936).
+"""European (SLES-03936) addresses for the mods; used by tools/build_ppfs.py and the tests (--eu).
 
-usage: python europe.py "input.bin" "output.bin"
-
-Input is a raw 2352-byte/sector image (decode .ecm with tools/unecm.py first). Applies, in order: XP share with full EXP
-and DVEXP, no skill-EXP penalties, fast travel with the two-server toggle (Square) and the equipped-digivolution swap.
+apply() points the patch modules at the European addresses and xp_share() is the European XP share. There is no command
+line here: tools/build_ppfs.py builds one PPF per mod. Images must be raw 2352-byte/sector .bin (decode .ecm with
+tools/unecm.py first).
 
 Unlike the USA version nothing has to be moved on the disc: the last sector of the European status overlay has 1464
 free bytes, enough for both features. Addresses were found by matching the USA code (tools/eumatch.py, euverify.py).
@@ -108,18 +107,3 @@ def xp_share(src, dst):
     print("OK: XP share, x3 and full DVEXP")
 
 
-def main():
-    src, dst = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
-    assert src != dst, "output must differ from the input"
-    apply()
-    steps = [dst + f".step{i}" for i in (1, 2, 3)]
-    xp_share(src, steps[0])
-    for module, a, b in ((DV, steps[0], steps[1]), (FT, steps[1], steps[2]), (EV, steps[2], dst)):
-        sys.argv = [module.__file__, a, b]
-        module.main()
-    for s in steps:
-        os.remove(s)
-
-
-if __name__ == "__main__":
-    main()
