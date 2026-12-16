@@ -17,6 +17,13 @@ EVENTS_FIELD = 0x80099D80 + 0x24                    # FieldState.events (lui 0x8
 SETUP = 0x800A5E84                                  # the stage setup function
 JR_RA_AT = 0x800A5F70                               # its "jr ra"
 LIST_LUI_AT, LIST_ADDIU_AT = 0x800A5F18, 0x800A5F1C
+TABLE_LUI_AT, TABLE_ADDIU_AT = 0x800A5EFC, 0x800A5F00                       # FieldState.images (ActorImage[])
+IMAGE_TABLE = 0x800A61A4
+# Where each sprite goes in video memory is given by the stage's ActorImage table (FieldActorEntry.image is the index).
+# Amaterasu (721) has 12 entries, 10 and 11 unused. Asuka (720) has 15 with only 13 free, so it gets a 16th entry:
+# tpage, texture position, u/v and palette, in an area its twin gym uses for sprites and no 720 entry touches.
+IMAGES = {720: (15, (13, 15), [(0x140, 0x100, 0x150, 0x176, 0x40, 0x76, 0x170, 0x1FB)]),
+          721: (12, (10, 11), [])}                  # entries in the table, slots (inn, save), entries to append
 INN_LBA, INN_SCRIPT, INN_SCRIPT_END = 1034, 0x800A5F74, 0x800A5FE8          # WSTAG235
 INN_POS, SAVE_POS = (119, 137), (272, 90)           # map coordinates, near the entrance
 SAVE_EVENT, SAVE_EVENT_TEXT = 1200, 0x0112002A
@@ -61,7 +68,7 @@ def build_script(original):
     return struct.pack("<%dH" % len(s), *s)
 
 
-def build_blob(start, actors, entry, script):
+def build_blob(start, actors, entry, script, slots, table):
     """Data appended at address `start`; returns (blob, new list address, cave address)."""
     blob = bytearray()
 
@@ -76,8 +83,9 @@ def build_blob(start, actors, entry, script):
     inn_talk = put(struct.pack("<3I", 0, inn_actions, entry) + bytes(12))
     save_talk = put(struct.pack("<3I", 0, save_actions, entry) + bytes(12))
     # FieldActorEntry: conditions, talks, id (character), image slot, x, y, direction
-    inn = put(struct.pack("<2I6h", 0, inn_talk, 0x14, 13, *INN_POS, 7, 0))
-    save = put(struct.pack("<2I6h", 0, save_talk, 0x15, 14, *SAVE_POS, 7, 0))
+    inn = put(struct.pack("<2I6h", 0, inn_talk, 0x14, slots[0], *INN_POS, 7, 0))
+    save = put(struct.pack("<2I6h", 0, save_talk, 0x15, slots[1], *SAVE_POS, 7, 0))
+    table_at = put(table) if table else None
     script_at = put(script)
     events = put(struct.pack("<5I", SAVE_EVENT, script_at, SAVE_EVENT_TEXT, 0, 0) + struct.pack("<5i", -1, 0, 0, 0, 0))
     actor_list = put(struct.pack("<%dI" % (len(actors) + 3), *actors, inn, save, 0))
@@ -90,7 +98,7 @@ def build_blob(start, actors, entry, script):
                            0x03E00008,                      # jr    ra
                            0xAC220000 | st_lo,              # sw    v0, ...(at)   (delay slot)
                            0))
-    return bytes(blob), actor_list, cave
+    return bytes(blob), actor_list, cave, table_at
 
 
 def patch_stage(f, number, script):
@@ -104,8 +112,14 @@ def patch_stage(f, number, script):
     assert all(actors) and word(old_list + 4 * count) == 0
     for a in actors:                                # characters and image slots we take must be unused here
         cid, image = struct.unpack_from("<2h", data, a - BASE + 8)
-        assert cid not in (0x14, 0x15) and image < 13, f"WSTAG{number}: slot already used"
-    blob, new_list, cave = build_blob(BASE + size, actors, entry, script)
+        assert cid not in (0x14, 0x15) and image not in IMAGES[number][1], f"WSTAG{number}: slot already used"
+    entries, slots, extra = IMAGES[number]
+    table = b""
+    if extra:                                       # a longer copy of the table
+        table = data[IMAGE_TABLE - BASE:IMAGE_TABLE - BASE + 16 * entries]
+        table += b"".join(struct.pack("<8H", *e) for e in extra)
+    assert max(slots) < entries + len(extra), f"WSTAG{number}: image slot outside the table"
+    blob, new_list, cave, new_table = build_blob(BASE + size, actors, entry, script, slots, table)
     room = -size % 2048
     assert len(blob) <= room, f"WSTAG{number}: {len(blob)} bytes do not fit in {room}"
     assert read(f, lba, size, len(blob)) == bytes(len(blob)), f"WSTAG{number}: padding is not empty"
@@ -114,6 +128,12 @@ def patch_stage(f, number, script):
     write(f, lba, LIST_LUI_AT - BASE, struct.pack("<I", 0x3C020000 | hi))
     write(f, lba, LIST_ADDIU_AT - BASE, struct.pack("<I", 0x24420000 | lo))
     write(f, lba, JR_RA_AT - BASE, struct.pack("<I", 0x08000000 | (cave >> 2 & 0x3FFFFFF)))
+    if new_table:
+        hi, lo = hi_lo(IMAGE_TABLE)
+        assert word(TABLE_LUI_AT) == 0x3C020000 | hi and word(TABLE_ADDIU_AT) == 0x24420000 | lo
+        hi, lo = hi_lo(new_table)
+        write(f, lba, TABLE_LUI_AT - BASE, struct.pack("<I", 0x3C020000 | hi))
+        write(f, lba, TABLE_ADDIU_AT - BASE, struct.pack("<I", 0x24420000 | lo))
     print(f"OK: WSTAG{number}: {count} actors + inn and save, {len(blob)} of {room} free bytes used")
 
 
