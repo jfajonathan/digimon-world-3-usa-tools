@@ -110,6 +110,10 @@ Limitações do mod original que também valem aqui: viagem pode pular eventos d
 
 WSTAG720 (Asuka, LBA 1449) e WSTAG721 (Amaterasu, LBA 1452). Lista de atores em FieldState+0x4C, eventos em +0x24 (FieldState EU 0x80099D80). Fala com ação 0x7A1E abre a inn; 0x9001 inicia o evento 1200 (save), com o script copiado da inn de Asuka (WSTAG235). Posições (119,137) e (272,90): ajustar se caírem na parede. Ainda não testado no jogo.
 
+## Treino no Legendary Gym (EU) - `patches/patch_gym_training.py`
+
+STGTRAIN LBA 847, 42584 bytes, 21 setores, carrega em 0x80082CB0. Chance = 75 (+3/+6 acessório), bônus 50 ou 0; ganho = base + rand % range (funções 0x800861BC, 0x800863D4, 0x800865A0). Ginásio identificado por 0x80048D68 = 0x267 ou 0x2CF. Níveis de treino: Asuka 5, 6, 13; Amaterasu 11, 12, 13 (13 existe em todos os ginásios).
+
 ## Versão europeia (SLES_039.36) - `patches/europe.py`
 
 - Overlays em `0x80082CB0`; tabelas de arquivos em `0x80045788` (setor de STSTATUS = 903) e `0x800478B2` (50 setores).
