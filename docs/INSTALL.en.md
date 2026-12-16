@@ -17,6 +17,8 @@ Each mod has its own PPF.
 | **Fast Travel + Servers** | Same, and **Square** on the map switches between the Asuka/Amaterasu servers. | On the map press **Square**, then **X** on the destination. | yes | yes |
 | **Evo Swap** | Change equipped digivolutions without going to Pixiemon. | Digimon status → "Choose digivolve" → **R1/L1**. | yes | yes |
 
+| **Gym NPCs** | An inn NPC (Gatomon) and a save NPC (Guardromon) in the North Sector Legendary Gym, on Asuka and Amaterasu. Not tested in game yet. | Talk to the NPC, near the entrance. | no | yes |
+| **Gym Training** | In the Legendary Gym, training never fails and always gives the highest gain, lowering no stat. Other gyms are unchanged. Not tested in game yet. | Train as usual in the Legendary Gym. | no | yes |
 | **All Mods** | All the mods above in a single PPF (XP Share, No DVEXP Penalty, Fast Travel + Servers, Evo Swap). | Same as each one. | yes | yes |
 
 (*) The European version only has fast travel with servers.

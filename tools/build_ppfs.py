@@ -63,11 +63,17 @@ def eu_mods():
             finally:
                 sys.argv = argv
         return f
+    def npcs(src, dst):
+        run_script("patch_gym_npcs.py", src, dst)
+
+    def training(src, dst):
+        run_script("patch_gym_training.py", src, dst)
+
     def everything(src, dst):
-        steps = [dst + f".step{i}" for i in (1, 2, 3)]
+        steps = [dst + f".step{i}" for i in (1, 2, 3, 4, 5)]
         europe.xp_share(src, steps[0])
         for fn, a, b in ((via(europe.DV), steps[0], steps[1]), (via(europe.FT), steps[1], steps[2]),
-                         (via(europe.EV), steps[2], dst)):
+                         (via(europe.EV), steps[2], steps[3]), (npcs, steps[3], steps[4]), (training, steps[4], dst)):
             fn(a, b)
         for s in steps:
             os.remove(s)
@@ -76,6 +82,8 @@ def eu_mods():
             "No DVEXP Penalty": via(europe.DV),
             "Fast Travel + Servers": via(europe.FT),       # the European build always includes the Square toggle
             "Evo Swap": via(europe.EV),
+            "Gym NPCs": npcs,                              # European version only
+            "Gym Training": training,                      # European version only
             "All Mods": everything}
 
 
