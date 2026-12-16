@@ -17,6 +17,7 @@ Cada mod tem o seu próprio PPF.
 | **Fast Travel + Servers** | O mesmo, e **Quadrado** no mapa alterna entre os servidores Asuka/Amaterasu. | No mapa, **Quadrado**, depois **X** no destino. | sim | sim |
 | **Evo Swap** | Troca as digievoluções equipadas sem ir ao Pixiemon. | Status do Digimon → "Choose digivolve" → **R1/L1**. | sim | sim |
 
+| **Gym NPCs** | Um NPC de inn (Gatomon) e um de save (Guardromon) no Legendary Gym do setor norte, em Asuka e Amaterasu. Ainda não testado no jogo. | Falar com o NPC, perto da entrada. | não | sim |
 | **All Mods** | Todos os mods acima num único PPF (XP Share, No DVEXP Penalty, Fast Travel + Servers, Evo Swap). | O mesmo de cada um. | sim | sim |
 
 (*) A versão europeia só tem o fast travel com servidores.

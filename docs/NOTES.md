@@ -106,6 +106,10 @@ Limitações do mod original que também valem aqui: viagem pode pular eventos d
 - `simulate.py`, `test_div.py`, `test_dv.py`: simulam as rotinas alteradas.
 
 
+## NPCs no Legendary Gym (EU) - `patches/patch_gym_npcs.py`
+
+WSTAG720 (Asuka, LBA 1449) e WSTAG721 (Amaterasu, LBA 1452). Lista de atores em FieldState+0x4C, eventos em +0x24 (FieldState EU 0x80099D80). Fala com ação 0x7A1E abre a inn; 0x9001 inicia o evento 1200 (save), com o script copiado da inn de Asuka (WSTAG235). Posições (119,137) e (272,90): ajustar se caírem na parede. Ainda não testado no jogo.
+
 ## Versão europeia (SLES_039.36) - `patches/europe.py`
 
 - Overlays em `0x80082CB0`; tabelas de arquivos em `0x80045788` (setor de STSTATUS = 903) e `0x800478B2` (50 setores).
