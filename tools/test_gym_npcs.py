@@ -45,7 +45,8 @@ for number, (lba, size, _, count, entry) in G.STAGES.items():
     assert cpu.word(events) == 1200 and cpu.word(events + 8) == G.SAVE_EVENT_TEXT
     assert cpu.load(events + 20, 4) == 0xFFFFFFFF
     script = cpu.word(events + 4)
-    assert [half(script + 2 * i) for i in (0, 2, 3, 6, 7, 8)] == [0x102, G.SAVE_POS[0] + 32, G.SAVE_POS[1] + 16,
-                                                                 0x15, *G.SAVE_POS]
+    assert [half(script + 2 * i) for i in range(4)] == [0x100, 0x15, *G.SAVE_POS]
+    words = [half(script + 2 * i) & 0xFFFF for i in range(48)]
+    assert 0x102 not in words, "the save scene must not walk the player"
     assert cpu.r[29] == 0x801FFF00, "stack not restored"
     print(f"WSTAG{number}: OK ({len(actors)} actors, inn action, save event)")

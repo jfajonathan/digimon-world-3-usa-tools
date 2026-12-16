@@ -59,12 +59,14 @@ def hi_lo(a):
 
 
 def build_script(original):
-    """The inn's save scene, with the NPC and the player moved next to SAVE_POS."""
+    """The inn's save scene with the NPC at SAVE_POS. The inn also walks the player to a fixed spot, which in the gym is
+    off the floor, so that walk (and the wait for it) is removed: the player stays where the talk started."""
     s = list(struct.unpack("<%dH" % (len(original) // 2), original))
-    x, y = SAVE_POS
     assert s[:5] == [0x102, 2, 0xCF, 0xD0, 3] and s[5:9] == [0x100, 0x15, 0xAF, 0xC0], "unexpected save script"
-    s[2:4] = [x + 32, y + 16]                       # the player walks here (same offset as in the inn)
-    s[7:9] = [x, y]                                 # the NPC is placed here
+    del s[:5]
+    s[2:4] = SAVE_POS                               # PLACE(npc, x, y)
+    wait = next(i for i in range(len(s) - 1) if s[i:i + 2] == [0x302, 2])
+    del s[wait:wait + 2]
     return struct.pack("<%dH" % len(s), *s)
 
 
