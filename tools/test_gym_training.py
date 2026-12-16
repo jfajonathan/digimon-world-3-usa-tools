@@ -49,7 +49,18 @@ for label, func, stats in FUNCS:
                         cases += 1
     print(f"{label}: OK ({cases} cases; best gain in the Legendary Gym, unchanged elsewhere)")
 
-code, _, chance_at = G.build()
+LOWER = 0x800862D0
+for stat in range(1, 6):
+    for intensity in range(3):
+        for roll in range(12):
+            args = (LOWER, stat, 1, intensity, 0)
+            for gym in G.GYMS:
+                assert run("new", *args, gym, roll) == 0, ("loss", args, roll)
+            assert run("new", *args, 0x22F, roll) == run("old", *args, 0x22F, roll), ("loss", args, roll)
+assert any(run("old", LOWER, 1, 1, 2, 0, 0x267, r) for r in range(12)), "the original never lowers: test is wrong"
+print("stat loss: OK (none in the Legendary Gym, unchanged elsewhere)")
+
+code, _, chance_at, _ = G.build()
 for area, expected in ((0x267, 100), (0x2CF, 100), (0x22F, 50)):
     cpu = CPU(images=images["new"], hooks={RNG: lambda c: None})
     cpu.set_word(G.AREA, area)

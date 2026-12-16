@@ -19,7 +19,7 @@ Atalho: `python tools\build_ppfs.py usa|eu "original.bin" "PPF"` gera **um PPF p
 | `patches/patch_extend_status.py` | Move a tela de status para a área livre `DUMMY` do disco com setores extras, para ter espaço de código. Com ele, **fast travel e troca de digievoluções funcionam juntos** (aplique nesta ordem: xp_share, extend_status, fast_travel, evo_swap). |
 | `patches/patch_dvexp_penalty.py` | Remove as **penalidades de DVEXP** em nível alto e nas digievoluções avançadas: 1 nível de habilidade por batalha. |
 | `patches/patch_gym_npcs.py` | **Só europeu:** NPC de inn e NPC de save no Legendary Gym (setor norte) de Asuka e Amaterasu. Passou em simulação; falta testar no jogo. |
-| `patches/patch_gym_training.py` | **Só europeu:** treino no Legendary Gym sempre dá certo, com ganho máximo. Passou em simulação; falta testar no jogo. |
+| `patches/patch_gym_training.py` | **Só europeu:** treino no Legendary Gym sempre dá certo, com ganho máximo e sem perda de atributo. Passou em simulação; falta testar no jogo. |
 | `tools/convert_save.py` | Converte o save americano (memory card `.mcd`) para o formato da versão europeia. `python tools\convert_save.py usa.mcd novo.mcd [--name eur\|usa]`. Testado: o save convertido carregou no Digimon World 2003. |
 | `cheats/SLUS-01436.cht` | Cheats do DuckStation: `More Random Battles` (2x/3x). Vão em `%LOCALAPPDATA%\DuckStation\cheats`. |
 | `tools/` | Desassemblador/montador MIPS (`mips.py`), leitor da imagem, leitor **somente-leitura** da memória do DuckStation, simuladores e scripts de análise. |
